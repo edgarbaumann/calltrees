@@ -6,20 +6,33 @@
   <meta name="color-scheme" content="light dark">
   <title>Talk to a tree – Call a Tree</title>
   <!-- Ownership: role A owns the <script> (connection logic), role C owns HTML and CSS. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: grid; gap: 1rem; }
-    video { width: 100%; border-radius: 8px; background: #000; aspect-ratio: 4/3; object-fit: cover; }
+    main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: grid; gap: 1rem; }
+    video { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 4/3; object-fit: cover; border: 1px solid var(--line); }
     .lead { color: var(--muted); }
+    #status { font-weight: 700; font-size: 1.05rem; }
   </style>
 </head>
 <body>
 <main>
   <header class="site-header">
-    <div>
-      <h1>Call a Tree</h1>
-      <p class="tag">Vienna's trees can talk now.</p>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22v-9"/>
+          <path d="M12 13c-3.5 0-6-2.5-6-6a6 6 0 0 1 12 0c0 3.5-2.5 6-6 6Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Call a Tree</h1>
+        <p class="tag">Live voice &amp; camera conversation</p>
+      </div>
     </div>
+    <a class="btn-secondary" href="index.html">← Live map</a>
   </header>
   <p class="lead">Say where you are in Vienna, and the real street tree next to you answers. Show it a leaf with your camera. English only.</p>
 

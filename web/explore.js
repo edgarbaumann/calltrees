@@ -287,6 +287,15 @@
   });
 
   /* ---------- start ---------- */
+  var searchEl = $("district-search");
+  if (searchEl) {
+    searchEl.addEventListener("input", function () {
+      var q = searchEl.value.trim().toLowerCase();
+      Array.prototype.forEach.call($("districts").querySelectorAll("tr"), function (tr) {
+        tr.hidden = q && tr.textContent.toLowerCase().indexOf(q) === -1;
+      });
+    });
+  }
   initMap();
   paintLegend();
   fetch("districts.json")
