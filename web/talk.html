@@ -32,7 +32,7 @@
       </div>
     </section>
     <ol class="guide">
-      <li><strong>Share an address</strong>“I’m at Argentinierstraße 20 in Vienna.”</li>
+      <li id="first-step"><strong>Share an address</strong>“I’m at Argentinierstraße 20 in Vienna.”</li>
       <li><strong>Get to know the tree</strong>Ask when it was planted, or show it a leaf.</li>
       <li><strong>Adopt it if you like</strong>Give your first name and an amount from €1 to €50 in testnet play money.</li>
     </ol>
@@ -53,6 +53,48 @@
   let facing = "environment"; // back camera first: point the phone at the tree
   let voiceTimer = null;
   let heard = false; // tree audio arrived
+
+  const params = new URLSearchParams(location.search);
+  const selected = params.get("tree");
+  const mapUrl = new URL("live.html", location.href);
+  if (params.get("data") === "sample.json") mapUrl.searchParams.set("data", "sample.json");
+  if (selected !== null && /^[1-9][0-9]{0,9}$/.test(selected)) mapUrl.searchParams.set("tree", selected);
+  document.querySelectorAll('a[href="live.html"]').forEach(link => { link.href = mapUrl.href; });
+
+  function previewSelection() {
+    if (selected === null) return;
+    $("start").disabled = true;
+    const step = $("first-step");
+    const title = document.createElement("strong");
+    title.textContent = "Your selected tree";
+    step.replaceChildren(title, "Loading tree details…");
+    document.querySelector(".intro em").textContent = "this tree.";
+    let index;
+    function unavailable() {
+      index?.terminate();
+      step.replaceChildren(title, "Go back to the map and choose another tree.");
+      setStatus("■ Selected tree unavailable");
+    }
+    if (!mapUrl.searchParams.has("tree")) return unavailable();
+    try {
+      index = new Worker("tree-index.js");
+      index.onerror = unavailable;
+      index.onmessage = ({ data }) => {
+        if (data.type === "ready") {
+          index.postMessage({ type: "pick", ids: [Number(selected)], serial: 1 });
+          return;
+        }
+        const tree = data.items?.[0];
+        if (tree?.tree_id !== Number(selected)) return unavailable();
+        index.terminate();
+        const species = tree.species?.split(" (")[0] || "Street tree";
+        title.textContent = species + " · #" + selected;
+        step.replaceChildren(title, [tree.street || "Vienna", tree.planted && "Planted " + tree.planted].filter(Boolean).join(" · "));
+        $("start").disabled = false;
+      };
+    } catch { unavailable(); }
+  }
+  previewSelection();
 
   function setStatus(text) { $("status").textContent = text; }
   function setButtons(connected) {
@@ -107,10 +149,13 @@
     $("start").disabled = true;
     setStatus("… Connecting");
     try {
-      const res = await fetch("/api/token", { signal: AbortSignal.timeout(4500) });
-      if (!res.ok) throw new Error("token: " + res.status + " " + (await res.text()));
-      const { server_url, participant_token, room: nextRoom } = await res.json();
-      roomName = nextRoom || null;
+      const endpoint = selected ? "/api/token?tree_id=" + selected : "/api/token";
+      const res = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4500) });
+      if (!res.ok) throw new Error("Call unavailable");
+      const { server_url, participant_token, room: nextRoom, tree_id, end_via_api } = await res.json();
+      if (selected && tree_id !== Number(selected)) throw new Error("Selection unavailable");
+      // The local agent deletes its own room when this participant disconnects.
+      roomName = end_via_api ? nextRoom : null;
       room = new Room();
       heard = false;
       room.on(RoomEvent.TrackSubscribed, (track) => {
@@ -121,7 +166,7 @@
         document.body.appendChild(el);
         heard = true;
         clearTimeout(voiceTimer);
-        setStatus("▶ The tree is talking – say where you are");
+        setStatus(selected ? "▶ Your tree is talking" : "▶ The tree is talking – say where you are");
       });
       room.on(RoomEvent.Disconnected, () => { if (room) hangUp("■ Call ended"); });
       await room.connect(server_url, participant_token);
@@ -142,11 +187,11 @@
       } else if (!mic) {
         setStatus("▶ The tree is talking – microphone is blocked");
       } else if (!camera) {
-        setStatus("▶ The tree is talking (no camera) – say where you are");
+        setStatus(selected ? "▶ Your tree is talking (no camera)" : "▶ The tree is talking (no camera) – say where you are");
       }
     } catch (err) {
-      console.error(err);
-      const reason = err.name === "TimeoutError" ? "server too slow" : err.message;
+      const reason = err.name === "TimeoutError" ? "server too slow"
+        : err.message === "Selection unavailable" ? "selected tree unavailable" : "call unavailable";
       await hangUp("■ Could not connect: " + reason + ". Press “Start talking” to try again.");
     }
   };

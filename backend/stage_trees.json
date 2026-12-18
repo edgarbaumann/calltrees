@@ -1,5 +1,5 @@
 {
-  "argentinierstrasse": {
+  "argentinierstrasse 20": {
     "age_years": 2,
     "crown": "0-3 m",
     "demo": false,
@@ -31,7 +31,7 @@
     "tree_id": 358577,
     "trunk_cm": 24
   },
-  "favoritenstrasse": {
+  "favoritenstrasse 50": {
     "age_years": 27,
     "crown": "0-3 m",
     "demo": false,
@@ -63,7 +63,7 @@
     "tree_id": 305789,
     "trunk_cm": 50
   },
-  "landstrasser hauptstrasse": {
+  "landstrasser hauptstrasse 50": {
     "age_years": 20,
     "crown": "4-6 m",
     "demo": false,
@@ -79,7 +79,7 @@
     "tree_id": 6737,
     "trunk_cm": 64
   },
-  "mariahilfer strasse": {
+  "mariahilfer strasse 100": {
     "age_years": 43,
     "crown": "10-12 m",
     "demo": false,
@@ -127,7 +127,7 @@
     "tree_id": 409792,
     "trunk_cm": 38
   },
-  "neubaugasse": {
+  "neubaugasse 30": {
     "age_years": 6,
     "crown": "0-3 m",
     "demo": false,
@@ -143,7 +143,7 @@
     "tree_id": 355038,
     "trunk_cm": 43
   },
-  "praterstrasse": {
+  "praterstrasse 20": {
     "age_years": 3,
     "crown": "0-3 m",
     "demo": false,
@@ -159,7 +159,7 @@
     "tree_id": 384799,
     "trunk_cm": 29
   },
-  "rathausplatz": {
+  "rathausplatz 1": {
     "age_years": 6,
     "crown": "0-3 m",
     "demo": false,
@@ -239,7 +239,7 @@
     "tree_id": 303658,
     "trunk_cm": 49
   },
-  "universitätsring": {
+  "universitätsring 1": {
     "age_years": 12,
     "crown": "4-6 m",
     "demo": false,
@@ -271,7 +271,7 @@
     "tree_id": 298318,
     "trunk_cm": 43
   },
-  "welthandelsplatz": {
+  "welthandelsplatz 1": {
     "age_years": 13,
     "crown": "4-6 m",
     "demo": false,

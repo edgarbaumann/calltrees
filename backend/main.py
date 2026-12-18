@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -29,7 +29,6 @@ from backend import potholes, trees
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 ADOPTIONS_FILE = Path(os.getenv("ADOPTIONS_FILE") or Path(__file__).resolve().parent / "adoptions.json")  # gitignored
-ADOPT_WAIT_S = 4.0  # the agent tool answers in < 5 s; the chain step goes on in the background
 CRYPTO_TIMEOUT_S = 60  # background limit for one testnet transaction
 TOKENS_PER_HOUR = 60  # LiveKit tokens per hour for the whole team (the tunnel link is public)
 TUNNEL_HEADERS = ("cf-connecting-ip", "cf-ray", "x-forwarded-for")  # set by cloudflared
@@ -61,13 +60,23 @@ def _write_adoptions(text: str) -> None:
     os.replace(tmp, ADOPTIONS_FILE)  # never leaves a half-written file
 
 
-async def _save_adoptions() -> None:
+async def _save_adoptions() -> bool:
     """Call while holding STATE_LOCK."""
     text = json.dumps(STATE["adoptions"], ensure_ascii=False, indent=2)
     try:
         await asyncio.to_thread(_write_adoptions, text)
+        return True
     except Exception as exc:
         print(f"adopt: could not save adoptions ({type(exc).__name__})")
+        return False
+
+
+async def _record_certificate(entry: dict) -> None:
+    """Hold STATE_LOCK until the record is durable, before scheduling any transfer."""
+    STATE["adoptions"].append(entry)
+    if not await _save_adoptions():
+        STATE["adoptions"].pop()
+        raise HTTPException(503, "Certificate could not be saved.")
 
 
 def _safe_error(exc: BaseException) -> str:
@@ -94,6 +103,7 @@ POTHOLES_SEEN: dict[int, dict] = {}
 
 
 class FindTreeIn(BaseModel):
+    tree_id: int | None = Field(default=None, ge=1, le=9_999_999_999)
     address: str | None = None
     lat: float | None = None
     lon: float | None = None
@@ -111,10 +121,20 @@ def health() -> dict:
     return {"ok": True}
 
 
+def _selected_tree(tree_id: int) -> dict:
+    tree = trees.tree_by_id(tree_id)
+    if tree is None:
+        raise HTTPException(404, "Selected tree unavailable.")
+    return tree
+
+
 @app.post("/api/find_tree")
 async def find_tree(body: FindTreeIn, request: Request) -> dict:
     _local_only(request)
-    tree = await trees.find_tree(body.address, body.lat, body.lon)
+    if body.tree_id is not None:
+        tree = _selected_tree(body.tree_id)
+    else:
+        tree = await trees.find_tree(body.address, body.lat, body.lon)
     STATE["current_tree"] = tree
     if tree.get("tree_id"):
         TREES_SEEN[tree["tree_id"]] = tree
@@ -122,9 +142,10 @@ async def find_tree(body: FindTreeIn, request: Request) -> dict:
 
 
 @app.on_event("startup")
-async def _preload_crypto() -> None:
-    """Import the crypto module (web3, about 1 s) at start, not during the first adoption,
-    so the first adoption also fits into the 4 s wait. Missing module = fine, adopt stays pending."""
+async def _preload() -> None:
+    """Warm the local tree index before calls arrive. Crypto can load in the background."""
+    await asyncio.to_thread(trees.load_register)
+
     async def load() -> None:
         try:
             await asyncio.to_thread(__import__, "crypto.adoption")
@@ -195,17 +216,10 @@ async def fix_pothole(body: FixPotholeIn, request: Request) -> dict:
             "tx_url": None,
             "time": datetime.now().strftime("%H:%M"),
         }
-        STATE["adoptions"].append(entry)
-        await _save_adoptions()
+        await _record_certificate(entry)
     task = asyncio.create_task(_send_pothole_to_chain(entry, sponsor_label))
     BACKGROUND.add(task)
     task.add_done_callback(BACKGROUND.discard)
-    try:
-        await asyncio.wait_for(asyncio.shield(task), timeout=ADOPT_WAIT_S)
-    except asyncio.TimeoutError:
-        pass
-    if entry["tx_url"]:
-        return {"ok": True, "tx_url": entry["tx_url"], "certificate_id": certificate_id}
     return {"ok": False, "pending": True, "certificate_id": certificate_id}
 
 
@@ -231,9 +245,7 @@ async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
 
 @app.post("/api/adopt")
 async def adopt(body: AdoptIn, request: Request) -> dict:
-    """Store the certificate at once, send it to the Fuji testnet in the background and wait
-    at most ADOPT_WAIT_S for the link. Without a link the answer is pending; the page shows
-    the link as soon as the transaction is sent."""
+    """Save locally and return immediately while Fuji processes the transfer."""
     _local_only(request)
     tree = TREES_SEEN.get(body.tree_id, {})
     sponsor_label = f"{body.sponsor} ({body.company})" if body.company else body.sponsor
@@ -252,19 +264,11 @@ async def adopt(body: AdoptIn, request: Request) -> dict:
             "tx_url": None,
             "time": datetime.now().strftime("%H:%M"),
         }
-        STATE["adoptions"].append(entry)
-        await _save_adoptions()
+        await _record_certificate(entry)
 
     task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
     BACKGROUND.add(task)
     task.add_done_callback(BACKGROUND.discard)
-    try:
-        await asyncio.wait_for(asyncio.shield(task), timeout=ADOPT_WAIT_S)
-    except asyncio.TimeoutError:
-        pass
-
-    if entry["tx_url"]:
-        return {"ok": True, "tx_url": entry["tx_url"], "certificate_id": certificate_id}
     return {"ok": False, "pending": True, "certificate_id": certificate_id}
 
 
@@ -274,10 +278,13 @@ def state() -> dict:
 
 
 @app.get("/api/token")
-def token() -> dict:
+def token(response: Response, tree_id: int | None = Query(None, ge=1, le=9_999_999_999)) -> dict:
     """LiveKit access for web/talk.html: a fresh room per visit; the agent joins automatically
     (agent_name is empty in backend/agent.py). Needs LIVEKIT_* in .env.
     Limited to TOKENS_PER_HOUR, because every token can start a paid Percept-1 session."""
+    response.headers["Cache-Control"] = "no-store"
+    if tree_id is not None:
+        _selected_tree(tree_id)
     url, key, secret = (os.getenv(n) for n in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"))
     if not (url and key and secret):
         raise HTTPException(503, "LiveKit is not configured on this laptop (.env)")
@@ -290,15 +297,19 @@ def token() -> dict:
     from livekit import api  # imported here so the server also starts without livekit-api
 
     room = f"tree-{uuid.uuid4().hex[:8]}"
-    jwt = (
+    access = (
         api.AccessToken(key, secret)
         .with_identity(f"visitor-{uuid.uuid4().hex[:6]}")
         .with_name("Visitor")
         .with_grants(api.VideoGrants(room_join=True, room=room, can_publish=True, can_subscribe=True))
         .with_ttl(timedelta(hours=1))
-        .to_jwt()
     )
-    return {"server_url": url, "participant_token": jwt, "room": room}
+    result = {"server_url": url, "room": room}
+    if tree_id is not None:
+        access.with_attributes({"tree_id": str(tree_id)})
+        result["tree_id"] = tree_id
+    result["participant_token"] = access.to_jwt()
+    return result
 
 
 # The server also serves the web page (T-8: one app). Must stay the last line.

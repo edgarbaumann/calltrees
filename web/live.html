@@ -48,9 +48,9 @@
       <div class="panorama" aria-hidden="true"></div>
       <div class="wrap hero-copy">
         <h1>Vienna’s trees<br><em>are calling.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
-        <p>Say where you are in Vienna. A nearby street tree<br class="break"> will tell you its story.</p>
+        <p>Pick a tree on the map or say a Vienna address.<br class="break"> Hear its story in English.</p>
         <div class="hero-actions">
-          <a class="primary" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg>Talk to a tree</a>
+          <a class="primary" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
           <button class="how" data-open="how"><svg class="icon"><use href="assets/icons.svg#play"/></svg>How it works</button>
         </div>
       </div>
@@ -100,6 +100,7 @@
           </div>
           <div id="selection" hidden>
             <div aria-live="polite"><strong id="chosen-name"></strong><small id="chosen-street"></small></div>
+            <a id="call-selection" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg>Talk to this tree</a>
             <button id="follow-live" type="button" title="Go back to the current tree">Back to live</button>
           </div>
           <div id="tree-message" role="status" hidden></div>
@@ -126,12 +127,12 @@
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
     <h2 id="how-title">How it works</h2>
     <ol class="guide">
-      <li><strong>Start a call</strong>Allow the microphone and speak German. You can also show the tree a leaf with your camera.</li>
-      <li><strong>Say an address in Vienna</strong>The tree comes from the city register. A rough road nearby comes from OpenStreetMap.</li>
-      <li><strong>Explore the map</strong>Choose a green tree or zoom in on a numbered group. Search by street or tree ID anywhere in Vienna. Your map selection is independent of the voice call.</li>
+      <li><strong>Choose a tree</strong>Tap a tree on the map or search by street or tree ID. Zoom in on numbered groups to see individual trees.</li>
+      <li><strong>Start a call</strong>Allow microphone access and speak English. Your chosen tree will introduce itself. If you haven’t picked one, say a Vienna address or landmark.</li>
+      <li><strong>Get to know your tree</strong>Ask when it was planted, or show it a leaf with your camera.</li>
       <li><strong>Ask or adopt</strong>Care questions use the live web. A city page comes from wien.gv.at. To adopt, say your first name and €1 to €50 in play money. The payment is a public Fuji testnet transfer.</li>
     </ol>
-    <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg>Talk to a tree</a>
+    <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
   </dialog>
   <dialog id="certificates" aria-labelledby="cert-title">
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>

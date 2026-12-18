@@ -87,9 +87,8 @@
     if (street) box.appendChild(el("div", street));
     box.appendChild(el("div", "Tree ID " + t.tree_id, "small muted"));
     var a = el("a", "🎙 Talk to this tree");
-    a.href = "talk.html";
+    a.href = "talk.html?tree=" + encodeURIComponent(t.tree_id);
     box.appendChild(a);
-    if (street) box.appendChild(el("div", "Say: “I'm at " + street + ", Vienna.”", "small muted"));
     return box;
   }
 

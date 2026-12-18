@@ -271,7 +271,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     if (p.BAUM_ID) box.appendChild(el("small", "Tree ID #" + p.BAUM_ID, "mono muted"));
     var acts = el("div", "", "pop-actions");
     var talk = el("a", "🎙 Talk", "tx-btn");
-    talk.href = "talk.html";
+    talk.href = p.BAUM_ID ? "talk.html?tree=" + encodeURIComponent(p.BAUM_ID) : "talk.html";
     acts.appendChild(talk);
     if (st) {
       var cp = el("button", "Copy street", "mini-btn");
@@ -585,7 +585,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     if (tree._picked) {
       var acts = el("div", "", "tree-actions stage-hide");
       var talkA = el("a", "🎙 Talk to this tree", "btn mini-btn");
-      talkA.href = "talk.html";
+      talkA.href = "talk.html?tree=" + encodeURIComponent(tree.tree_id);
       acts.appendChild(talkA);
       if (tree.street) {
         var sayBtn = el("button", "📋 Copy “I'm at " + tree.street + "”", "mini-btn");

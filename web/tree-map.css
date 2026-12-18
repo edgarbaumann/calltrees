@@ -20,6 +20,15 @@
 #tree-results small, #chosen-street { display: block; font-size: 12px; color: #4a6556; font-weight: 480 }
 #selection { bottom: 20px; left: 14px; padding: 10px 11px 10px 15px; max-width: calc(100% - 88px); display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.35 }
 #selection > div { min-width: 0 }
+#call-selection { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; background: #18543a; color: white; font-size: 13px; font-weight: 650; border-radius: 9px; padding: 10px 12px; text-decoration: none }
+#call-selection:hover { background: #0c3f28 }
+#call-selection .icon { width: 15px; height: 15px }
+.map-stage { container-type: inline-size }
+@container (max-width: 610px) {
+  #selection { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: min(335px, 100%) }
+  #selection > div { grid-column: 1 / -1 }
+  #call-selection, #follow-live { min-height: 38px; padding: 8px 5px }
+}
 #selection strong, #selection small { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
 #follow-live { flex: none; font-size: 13px; font-weight: 650; background: #e7f1e4; border-radius: 8px; padding: 8px 11px; color: #194b35 }
 #follow-live:hover { background: #d3e6cf }

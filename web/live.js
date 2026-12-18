@@ -55,11 +55,22 @@ document.querySelectorAll("dialog").forEach(dialog => {
   });
 });
 
+function syncCallLinks() {
+  const target = new URL("talk.html", location.href);
+  if (selectedTree) target.searchParams.set("tree", selectedTree.tree_id);
+  if (sample) target.searchParams.set("data", "sample.json");
+  if (document.documentElement.dataset.theme === "dark") target.hash = "night";
+  const label = selectedTree ? "Talk to this tree" : "Talk to a tree";
+  document.querySelectorAll('a[href^="talk.html"]').forEach(link => {
+    link.setAttribute("href", "talk.html" + target.search + target.hash);
+  });
+  document.querySelectorAll("[data-call-label]").forEach(node => { node.textContent = label; });
+  document.querySelector(".voice").setAttribute("aria-label", label);
+}
+
 function setDark(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelectorAll('a[href^="talk.html"]').forEach(link => {
-    link.setAttribute("href", dark ? "talk.html#night" : "talk.html");
-  });
+  syncCallLinks();
   icon($("theme-toggle"), dark ? "sun" : "moon", dark ? "Switch to light mode" : "Switch to dark mode");
 }
 try { setDark(localStorage.getItem("tree-theme") === "dark"); } catch { setDark(false); }
@@ -69,6 +80,7 @@ $("theme-toggle").onclick = () => {
 };
 
 function syncMode() {
+  syncCallLinks();
   const url = new URL(location.href);
   if (sample) url.searchParams.set("data", "sample.json");
   else url.searchParams.delete("data");
@@ -174,7 +186,8 @@ function renderCertificates(list) {
     const empty = el("li", null, "empty");
     empty.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
     if (!stage) {
-      const talk = el("a", "Talk to a tree", "text-link");
+      const talk = el("a", $("talk").textContent, "text-link");
+      talk.dataset.callLabel = "";
       talk.setAttribute("href", $("talk").getAttribute("href"));
       empty.append(talk);
     }
@@ -272,7 +285,7 @@ function selectTree(tree, locate = false) {
 }
 
 function revealSelection(animate) {
-  map.panInside(point(selectedTree), { paddingTopLeft: [44, 110], paddingBottomRight: [85, 95], animate });
+  map.panInside(point(selectedTree), { paddingTopLeft: [44, 110], paddingBottomRight: [85, mapStage.clientWidth < 610 ? 130 : 95], animate });
 }
 
 function queryMap() {

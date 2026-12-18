@@ -19,3 +19,4 @@ Asset type: immaculate botanical illustrations for nature field guide, a LANDSCA
 
 </details>
 
+Carry the exact selected tree into the call and back to the map, show its identity before connecting and keep English instructions on desktop and mobile.

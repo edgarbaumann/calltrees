@@ -17,11 +17,12 @@ import contextlib
 import json
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from livekit.agents import Agent, AgentServer, AgentSession, JobContext, ToolError, cli, function_tool
+from livekit.agents import Agent, AgentServer, AgentSession, JobContext, RunContext, ToolError, cli, function_tool
 from livekit.plugins import mazed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,13 +32,9 @@ SERVER_URL = os.getenv("SERVER_URL", "http://127.0.0.1:8000")
 VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie", fixed per session
 INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
-TOOL_LIMIT_S = 4.8  # every tool answers in < 5 s (the server caps find_tree at 4.5 s, adopt at 4 s)
-LOOKUP_LIMIT_S = 28  # Olostep answers often take about 20 s; Percept waits up to 55 s
-CITY_LIMIT_S = 18  # Apify standby search for one city page
-GREETING = (  # role B owns the wording: agent/instructions.md, section "## Greeting"
-    "Sprich nur Deutsch. Begrüße mit einem der beiden Sätze aus dem Abschnitt Greeting, "
-    "wortwörtlich, und antworte danach weiter auf Deutsch. Wechsle nicht ins Englische."
-)
+TOOL_LIMIT_S = 4.8
+WEB_LIMIT_S = 3.0
+GREETING = "In English, greet the caller as a Vienna tree and ask for a street and number or landmark."
 
 
 def load_instructions() -> str:
@@ -51,11 +48,17 @@ def load_keyterms() -> list[str]:
     return [t.strip() for t in lines if t.strip() and not t.startswith("#")]
 
 
+@dataclass
+class CallState:
+    tree_id: int | None = None
+    pothole_id: int | None = None
+
+
 @function_tool
-async def find_tree(address: str) -> dict:
+async def find_tree(ctx: RunContext[CallState], address: str) -> dict:
     """Find the real street tree closest to an address in Vienna and return its data
-    (species, year planted, height, trunk, street, district). Call this as soon as the
-    visitor says where they are. Then speak AS this tree.
+    (species, year planted, height, trunk, street, district). Use for an initial location or
+    an explicit change of tree. Never recheck a selected tree.
 
     Args:
         address: Where the visitor is. Pass street and house number in German spelling as used
@@ -64,16 +67,18 @@ async def find_tree(address: str) -> dict:
     """
     t0 = time.monotonic()
     try:
+        ctx.userdata.tree_id = None
         tree = await asyncio.wait_for(_post("/api/find_tree", {"address": address}), TOOL_LIMIT_S)
-        print(f"tool find_tree {address!r}: {time.monotonic() - t0:.1f} s, tree {tree.get('tree_id')}, demo={tree.get('demo')}", flush=True)
+        ctx.userdata.tree_id = tree.get("tree_id")
+        print(f"tool find_tree: {time.monotonic() - t0:.1f} s, tree {tree.get('tree_id')}, demo={tree.get('demo')}", flush=True)
         return tree
     except Exception as exc:
-        print(f"tool find_tree {address!r}: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
+        print(f"tool find_tree: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
         raise ToolError(f"Tree lookup failed ({type(exc).__name__}). Ask the visitor to repeat the street.") from exc
 
 
 @function_tool
-async def find_pothole(address: str) -> dict:
+async def find_pothole(ctx: RunContext[CallState], address: str) -> dict:
     """Find the nearest rough street or mapped pothole in Vienna from OpenStreetMap.
     Call this when the visitor asks about a pothole, a rough road, or donating to fix the street.
 
@@ -81,16 +86,18 @@ async def find_pothole(address: str) -> dict:
         address: Where the visitor is, street and house number, e.g. "Argentinierstraße 20".
     """
     try:
+        ctx.userdata.pothole_id = None
         hole = await asyncio.wait_for(_post("/api/find_pothole", {"address": address}), TOOL_LIMIT_S)
-        print(f"tool find_pothole {address!r}: id {hole.get('pothole_id')}, demo={hole.get('demo')}", flush=True)
+        ctx.userdata.pothole_id = hole.get("pothole_id")
+        print(f"tool find_pothole: id {hole.get('pothole_id')}, demo={hole.get('demo')}", flush=True)
         return hole
     except Exception as exc:
-        print(f"tool find_pothole {address!r}: failed ({type(exc).__name__})", flush=True)
+        print(f"tool find_pothole: failed ({type(exc).__name__})", flush=True)
         raise ToolError("Pothole lookup failed. Ask for the street again.") from exc
 
 
 @function_tool
-async def fix_pothole(pothole_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
+async def fix_pothole(ctx: RunContext[CallState], pothole_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
     """Record a play-money donation to repair one rough street. Only after the visitor confirms
     name and an amount from 1 to 50 euros.
 
@@ -100,6 +107,8 @@ async def fix_pothole(pothole_id: int, amount: float, sponsor: str, company: str
         sponsor: First name.
         company: Optional company name.
     """
+    if pothole_id != ctx.userdata.pothole_id:
+        raise ToolError("This is not the current selection. Confirm the location before continuing.")
     payload = {"pothole_id": pothole_id, "amount": amount, "sponsor": sponsor, "company": company}
     try:
         result = await asyncio.wait_for(_post("/api/fix_pothole", payload), TOOL_LIMIT_S)
@@ -128,7 +137,7 @@ async def lookup(question: str) -> dict:
     }
     t0 = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=LOOKUP_LIMIT_S) as client:
+        async with asyncio.timeout(WEB_LIMIT_S), httpx.AsyncClient(timeout=WEB_LIMIT_S) as client:
             resp = await client.post(
                 "https://api.olostep.com/v1/answers",
                 json=payload,
@@ -168,14 +177,14 @@ async def city_page(street: str) -> dict:
         return {"found": False, "title": "", "text": "", "source": ""}
     t0 = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=CITY_LIMIT_S) as client:
+        async with asyncio.timeout(WEB_LIMIT_S), httpx.AsyncClient(timeout=WEB_LIMIT_S) as client:
             resp = await client.get(
                 "https://rag-web-browser.apify.actor/search",
                 params={
                     "query": f"site:wien.gv.at {street.strip()} Wien",
                     "maxResults": 1,
                     "scrapingTool": "raw-http",
-                    "requestTimeoutSecs": 12,
+                    "requestTimeoutSecs": 3,
                 },
                 headers={"Authorization": f"Bearer {key}"},
             )
@@ -202,17 +211,19 @@ async def city_page(street: str) -> dict:
 
 
 @function_tool
-async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
+async def adopt(ctx: RunContext[CallState], tree_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
     """Adopt the current tree: records a sponsorship on the Avalanche Fuji testnet (play money)
-    and creates a certificate on the web page. Only call after the visitor clearly says they
-    want to adopt and has told you their first name and an amount between 1 and 50 euros.
+    and creates a certificate on the web page. Only call once after repeating the details
+    and receiving explicit confirmation from the visitor.
 
     Args:
-        tree_id: The tree_id returned by find_tree.
+        tree_id: The selected tree_id or the latest tree_id from find_tree.
         amount: Amount in euros (play money), between 1 and 50.
         sponsor: First name of the visitor.
         company: Optional. Company name, only if the visitor adopts on behalf of a company.
     """
+    if tree_id != ctx.userdata.tree_id:
+        raise ToolError("This is not the current selection. Confirm the location before continuing.")
     payload = {"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company}
     t0 = time.monotonic()
     try:
@@ -221,7 +232,7 @@ async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None =
         return result
     except Exception as exc:
         print(f"tool adopt tree {tree_id}: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
-        raise ToolError(f"Adoption failed ({type(exc).__name__}). Amount must be 1 to 50 euros.") from exc
+        raise ToolError("Could not confirm the adoption. Check the certificates before trying again.") from exc
 
 
 async def _post(path: str, payload: dict) -> dict:
@@ -245,6 +256,33 @@ def _visitor_still_here(ctx: JobContext) -> bool:
     )
 
 
+async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str]:
+    """Resolve the visitor's signed selection for this room, never the shared map state."""
+    instructions = load_instructions()
+    visitor = next((p for p in ctx.room.remote_participants.values()
+                    if p.identity.startswith("visitor-")), None)
+    selected = visitor.attributes.get("tree_id") if visitor else None
+    if not selected:
+        return instructions, GREETING
+    try:
+        if not (selected.isascii() and selected.isdigit() and len(selected) <= 10 and int(selected) > 0):
+            raise ValueError("Invalid selection")
+        tree = await asyncio.wait_for(_post("/api/find_tree", {"tree_id": int(selected)}), 1.5)
+        if tree.get("tree_id") != int(selected) or tree.get("demo"):
+            raise ValueError("Wrong tree")
+    except Exception as exc:
+        print(f"Selected tree unavailable ({type(exc).__name__})", flush=True)
+        return instructions, "In English, say the selected tree couldn't be loaded and ask for a Vienna location."
+    state.tree_id = tree["tree_id"]
+    facts = {key: tree[key] for key in ("tree_id", "species", "street", "district", "planted",
+                                       "height", "crown", "trunk_cm") if tree.get(key) is not None}
+    instructions += "\nSelected tree for this call (register data): " + json.dumps(facts, ensure_ascii=False)
+    return instructions, (
+        "In English, introduce yourself as the selected tree in one short sentence. "
+        "Use your species, street and planting year where known. Do not ask for a location."
+    )
+
+
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
@@ -252,7 +290,9 @@ async def entrypoint(ctx: JobContext) -> None:
         ctx.delete_room()
         return
 
+    state = CallState()
     session = AgentSession(
+        userdata=state,
         llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=load_keyterms() or None),
     )
     released = False
@@ -274,9 +314,12 @@ async def entrypoint(ctx: JobContext) -> None:
         ctx.shutdown("visitor ended the call")
 
     ctx.room.on("participant_disconnected", on_left)
+    instructions, greeting = await call_instructions(ctx, state)
+    if not _visitor_still_here(ctx):
+        return
     await session.start(
         agent=Agent(
-            instructions=load_instructions(),
+            instructions=instructions,
             tools=[find_tree, adopt, find_pothole, fix_pothole, lookup, city_page],
         ),
         room=ctx.room,
@@ -285,7 +328,7 @@ async def entrypoint(ctx: JobContext) -> None:
         ctx.delete_room()
         ctx.shutdown("visitor ended the call")
         return
-    await session.generate_reply(instructions=GREETING)
+    await session.generate_reply(instructions=greeting)
 
 
 if __name__ == "__main__":
