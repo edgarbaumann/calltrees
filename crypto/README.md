@@ -19,12 +19,12 @@ def send_adoption(tree_id: int, amount: float, sponsor: str) -> str:
 
 ## How the transaction looks
 
-- Network: Avalanche Fuji C-Chain, chain id `43113`, RPC from `.env` (`FUJI_RPC_URL`, public RPC `https://api.avax-test.network/ext/bc/C/rpc` ⚠️ check).
+- Network: Avalanche Fuji C-Chain, chain id `43113`, RPC from `.env` (`FUJI_RPC_URL`, public RPC `https://api.avax-test.network/ext/bc/C/rpc`, checked 18.12.2026).
 - From: the team's test wallet (`FUJI_PRIVATE_KEY` in `.env`, never printed, never committed).
 - To: the wallet itself (or a fixed "tree fund" test address).
 - Value: a tiny fixed amount, e.g. `0.001` test AVAX (the euro amount is only written into the note).
 - Note in the data field, UTF-8 as hex: `CallATree|tree:313023|sponsor:Anna|eur:5`
-- Explorer link: `https://testnet.snowtrace.io/tx/<hash>` ⚠️ check which explorer shows Fuji today.
+- Explorer link: `https://testnet.snowtrace.io/tx/<hash>` (checked 18.12.2026).
 
 ## Test alone (before the server uses it)
 
@@ -40,3 +40,13 @@ Should print a link. Open it: the transaction is visible, the note is in "Input 
 ## Plan B
 
 No test money → the function raises, adoption stays `pending`, the certificate still shows on the page without a link. Say it openly in the demo.
+
+## Why blockchain
+
+Companies fund, citizens care, the chain proves it.
+
+Every adoption is a public record of who paid how much for which tree and when – anyone can check it without trusting us. The chain proves money flow, tree id and time, not that the tree thrives. Today: Fuji testnet, play money; companies appear as "Name (Company)"; real funds are planned, not built.
+
+## Verify yourself
+
+https://testnet.snowtrace.io/address/0xCef1F8719F2c5636fF6557DABb5D19c31904273D
