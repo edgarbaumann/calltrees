@@ -88,6 +88,8 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | Git-Konflikt | nichts löschen, „Bei Konflikt“-Regel aus AGENTS.md der KI sagen, melden | fremde Datei: deren Fassung nehmen; Nils hilft |
 | Percept-1 oder LiveKit spricht bis 13:20 nicht | Fehlermeldung an Nils' KI, Agent neu starten | Simulations-Skript ruft dieselben Werkzeuge auf; in der Demo sagen „we simulate the conversation here“; Rohvideo zeigt den Rest |
 | Verbindung bricht ab (Beta) | „Start talking“ neu drücken | Video als Ersatz |
+| „limit is 5 concurrent sessions“ (13:09 passiert) | alle drücken „End“ und schließen `talk.html`, 30 s warten; höchstens 3 testen gleichzeitig | Video |
+| Percept-1 spricht gar nicht | Simulations-Skript; Deans Seite liest mit `?speak=1` vor | Video |
 | Baumdaten langsam | nichts, der Server antwortet nach 4,5 s mit dem Demo-Baum | feste Bühnen-Straßen vorher testen (Lukas' Liste) |
 | Kein Testgeld | Nils holt 0,5 AVAX im Faucet (Tagesdeckel 40 AVAX für alle: früh holen) | Urkunde bleibt „pending“, Krypto-Preis-Chance sinkt, offen sagen |
 | Windows sperrt Bausteine („Anwendungssteuerungsrichtlinie“) | sofort `blockiert:` melden, Sicherheit nicht ausschalten | Ubuntu (WSL) oder auf Nils' Laptop testen |
@@ -110,6 +112,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 - **Video 2 Minuten:** Skript in `C-buehne.md`, die ersten 30 Sekunden zeigen das Produkt; Upload YouTube „nicht gelistet“.
 - **README:** „Works now“ und „Planned“, nur was wirklich läuft (Dean).
 - **Abgabeformular:** Entwürfe mit gezählten Zeichen in `C-buehne.md` und `D-krypto.md`; Edgar füllt aus. Track-Empfehlung „Web3 & beyond“ ⚠️ (vor Ort prüfen). Challenges „see and talk“ und „Crypto“ vor Ort klären, wie man sich meldet ❓.
+- **Jury-Frage „Who pays?“:** ehrlich „nobody yet“, Hypothese Firmen und Bezirke, nächster Schritt ein Pilot (Text in `C-buehne.md`, Notfallkarte 10).
 - **Ehrliche Grenzen:** nur Englisch (Percept-1), Spielgeld im Testnetz, die Blockchain belegt Geldfluss, Baum-Nummer und Zeit, nicht das Gedeihen des Baums. Nicht post-quantum-sicher (ECDSA wie Ethereum), für ein Testnetz unerheblich.
 
 ## Entscheidungen heute
@@ -135,6 +138,6 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 
 - Einladungen (Stand 12:52): Lukas ✅ angenommen · Edgar (`edgarbaumann`) offen · Dean (`Petertt1`) offen. Annehmen unter https://github.com/nilsvonchossy-arch/call-a-tree/invitations
 - Erlaubt der Veranstalter andere KI-Werkzeuge? Bis dahin: Code nur aus Grok Build.
-- Wie man sich für die Challenges „see and talk“ und „Crypto“ meldet, und welcher Track.
+- Wie man sich für die Challenges „see and talk“ und „Crypto“ meldet, und welcher Track. Laut Dean: Crypto Challenge zusätzlich im Team1 Hub, Link hat Dean ❓.
 - Lässt das Event-WLAN den Tunnel durch? Sonst Handy-Hotspot.
 - Haben Edgars oder Deans Laptops dieselbe Windows-Sperre?

@@ -149,6 +149,7 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 - **Kann:** Urkunde als NFT (ERC-721, digitales Sammelstück) – ehrlich: in der Zeit eher nicht (1–2 h, neues Risiko). Der Adress-Link zeigt schon alle Patenschaften öffentlich.
 - **16:00 Feature-Stopp:** Geheimnis-Prüfung, „Sichere und teile meinen Stand“.
 - **Formular ansehen:** mit deinem GitHub anmelden (deine Entscheidung), alle Fragen lesen, die 7. wörtlich in `docs/abgabe.md` übernehmen. **Nicht absenden.** Zeigt die Repo-Auswahl nur eigene Repos ❓, meldet sich um 17:00 Nils an und du tippst.
+- **Crypto Challenge:** Laut Dean wird sie zusätzlich im **Team1 Hub** eingereicht; den Link hat Dean (seine Datei `SO-GEHTS-WEITER.md`) ❓. Bis 16:25 bei Dean holen, Felder ansehen, nach dem Hauptformular (17:30) dort einreichen.
 - **Geklappt, wenn:** du alle Fragen kennst und weißt, wer sich anmeldet.
 - **Plan B:** Formular lädt nicht → 16:30 nochmal.
 - **Warten / Agenten:** Rest der Zeit: Abgabe-Prüfliste vorbereiten, Antworten auf die Zeichengrenzen kürzen · ein Agent.
@@ -205,7 +206,7 @@ Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` 
 3. **Faucet-Tagesdeckel erreicht** (40 AVAX für alle ✅). Ursache: andere Teams waren schneller. Nils fragt am Stand von Avalanche/Team1 oder Crypto Club Vienna nach Test-AVAX für unsere Adresse ⚠️. Nur mit Nils' Ja holt eine zweite Person mit eigenem Login. Sonst Plan B.
 4. **RPC langsam** („ReadTimeout“). Ursache: öffentliche Adresse überlastet. Einmal neu versuchen; kein Beleg nach 15 s ist kein Fehler, der Link kommt trotzdem. Bleibt es langsam: bei dir und Nils `FUJI_RPC_URL=https://avalanche-fuji-c-chain-rpc.publicnode.com` ⚠️ ungeprüft.
 5. **Nonce-Fehler** („nonce too low“, „replacement transaction underpriced“). Ursache: zwei Laptops senden gleichzeitig vom selben Wallet oder eine Transaktion hängt. 30 s warten, neu versuchen. Ab 13:50 sendet nur Nils.
-6. **Explorer zeigt nichts.** Ursache: Snowtrace hinkt Sekunden hinterher. 30 s warten; `check_tx.py` fragt direkt das Netz. Ersatz: https://subnets-test.avax.network/c-chain/tx/<hash> ⚠️.
+6. **Explorer zeigt nichts.** Ursache: Snowtrace hinkt Sekunden hinterher. 30 s warten; `check_tx.py` fragt direkt das Netz. Ersatz: https://subnets-test.avax.network/c-chain/tx/<hash> ⚠️, zweiter Ersatz aus Deans Tests: https://build.avax.network/explorer/fuji/c-chain/tx/<hash> ⚠️ (beide ungeprüft; vorher einmal mit einem echten Hash testen).
 7. **Schlüssel im Chat, Prompt oder Repo.** Sofort Nils sagen: Schlüssel verbrannt, neues Wallet, neues Testgeld. Kein force push (verboten).
 
 ## Streichliste (in dieser Reihenfolge)

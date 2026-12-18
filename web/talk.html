@@ -132,6 +132,8 @@
   };
 
   $("stop").onclick = () => hangUp("■ Call ended");
+  // Percept-1 allows only 5 calls at once: free the call when the tab closes or reloads.
+  window.addEventListener("pagehide", () => { if (room) room.disconnect(); });
 </script>
 </body>
 </html>

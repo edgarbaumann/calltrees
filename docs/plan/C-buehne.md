@@ -23,6 +23,7 @@ Du baust die Webseite, die alle sehen: Karte, Steckbrief, Urkunden mit Link, Bü
 **Deine Ordner:** `web/` (`index.html`, `style.css`, `app.js`, `sample.json`, `prompts.md`; bei `talk.html` nur das Aussehen), `README.md`, `docs/pitch.md`. Nicht deine: `backend/`, `agent/`, `crypto/`, `docs/vertrag.md`, `docs/setup.md`, `docs/abgabe.md` (Edgar).
 
 **Wortwahl überall:** nie „CO₂-Ausgleich“ oder „klimaneutral“ (EU-Richtlinie 2024/825 gegen Grünfärberei). Stattdessen: „finanziert die Pflege von N Straßenbäumen, Nachweis je Baum auf der Blockchain“. Die Blockchain belegt Geldfluss, Baum-Nummer und Zeit, nicht, wie es dem Baum geht.
+**Weitere Wortwahl (aus deinen eigenen Tests):** Pflanzjahr statt Alter („has stood here since 2018“). Keine Aussage über Gesundheit oder Durst, der Kataster hat keine solchen Daten. Zuständig sind die MA 28 für Straßenbäume und die MA 42 für Parks; nie eine Weiterleitung an die Stadt versprechen. „Data protection impact assessment before any pilot“ statt „GDPR-compliant“. Zahl der Bäume nur so: „about 234,000 entries in the city's tree register (WFS query, 18 Dec 2026), incl. park trees“. Nutzt ihr Texte aus deiner Bot-Recherche, steht unter „Built with Grok Build“: „Business research drafts by AI agents, reviewed by the team“.
 
 ---
 
@@ -98,6 +99,14 @@ Prüfe im Browser. Trag diesen Auftrag als eine Zeile in web/prompts.md ein.
 - **Danach Agent 1, Impact proof** (nur wenn Karte und Urkunden laufen):
 ```
 Ändere nur web/index.html, web/app.js, web/style.css. Abschnitt "Impact proof": gruppiere adoptions mit gesetztem company nach Firma. Je Firma: Name, "Funds the care of N street trees in Vienna" (N = verschiedene tree_id), "€<Summe> · testnet play money", Bäume (englischer Name, street) mit "✓ View transaction ↗" oder "⏳ Pending", klein: "The blockchain proves payment, tree number and time – not how the tree is doing." Nie "carbon", "CO2", "offset", "climate neutral". Jeder Firmen-Baum bekommt einen eigenen Marker mit Beschriftung an lat/lon der Urkunde (Felder lat und lon, siehe docs/vertrag.md); lat oder lon null → kein Marker. Keine Firma → Abschnitt aus. Prüfe: Acme GmbH, 1 tree, €50, Marker an der Südportalstraße.
+```
+- **Kann, nur wenn um 14:50 Knopf und Impact proof laufen – Agent 1, Kasten „What the agent did“** (deine Idee; zeigt der Jury beim Kriterium „Agent capability“, was der Agent selbst entschieden hat):
+```
+Ändere nur web/index.html, web/app.js, web/style.css. Kasten "What the agent did" unter dem Steckbrief, nur aus /api/state, keine Server-Änderung:
+1. "Heard: <current_tree.address>" (nur wenn address gesetzt)
+2. demo false: "Looked up the City of Vienna tree register → <englischer Name>, <distance_m gerundet> m away on <street>"; demo true: "Register slow or no match → the demo tree answers"
+3. je Urkunde, neueste zuerst, höchstens 3: "Adoption by <sponsor> → certificate #<certificate_id> → " und "✓ sent to Avalanche Fuji ↗" (Link tx_url) oder "⏳ sending…" (tx_url null)
+Nur Text aus diesen Feldern. In ?stage=1 groß und gut lesbar. Zustand immer mit Wort und Symbol, nie nur Farbe.
 ```
 - **Auftrag Agent 2, README:**
 ```
@@ -184,7 +193,7 @@ Pitch zweimal mit Stoppuhr, einmal mit abgebrochener Demo (Video starten). Bühn
 ## Planned
 - [e.g. damage reports via camera, location from the phone, NFT certificate, watering reminders]
 ## Business model
-Companies fund, citizens care, the chain proves it: a company funds the care of N street trees and gets a public proof per tree (payment, tree number, time). Target: Vienna companies with local engagement.
+Companies fund, citizens care, the chain proves it: a company funds the care of N street trees and gets a public proof per tree (payment, tree number, time). Target: Vienna companies with local engagement. Honest status: nobody pays yet; next step is a small pilot with one company or one district.
 ## How it works
 (keep; add: map page with certificates and impact proof, polls /api/state every 2 s; talk page = browser camera + mic via LiveKit)
 ## Limits
@@ -250,6 +259,9 @@ Letzte Minute: Frage der Runde. Ergebnis als eine Zeile in den Gruppenchat.
 7. **Aufnahme ohne Ton:** Handy filmt den Bildschirm.
 8. **Demo-Laptop fällt aus:** Ersatz-Laptop (geprobt 16:00).
 9. **Jury: „Is this carbon offsetting?“** – „No. It funds the care of specific street trees. The chain proves payment, tree number and time, nothing more.“
+10. **Jury: „Who pays?“** – „Nobody yet, honestly. Our hypothesis: companies fund the care of street trees as visible, checkable local engagement, and districts with tree sponsorship programmes pay for the service. Next step: a small pilot with one company or one district.“ Keine Kosten-Zahlen aus der Bot-Recherche: die gelten für ein Mazed-Telefon, nicht für unseren Aufbau ⚠️.
+11. **Percept-1 spricht nicht (Nils meldet Plan B):** Vorlesen im Browser, deine Idee. Auftrag: „Ändere nur web/index.html und web/app.js: Mit ?speak=1 erscheint ein Knopf ‚🔊 Enable voice‘ (einmal klicken, sonst blockiert der Browser den Ton). Danach liest die Seite bei jedem neuen current_tree.tree_id mit speechSynthesis (lang en-GB) vor: ‚Hello, I'm a <englischer Name>, I've stood on <street> since <planted>.‘ Nur Felder aus /api/state.“ Im Pitch: „We simulate the conversation here.“
+12. **Percept-1 meldet ‚limit is 5 concurrent sessions‘** (Schlüssel erlaubt 5 Gespräche gleichzeitig ✅): alle anderen drücken „End“ und schließen `talk.html`, 30 s warten, neu starten.
 
 ## Streichliste (in dieser Reihenfolge)
 

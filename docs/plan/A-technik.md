@@ -321,6 +321,7 @@ Laut Code liest der Agent `instructions.md` bei jedem neuen Gespräch neu ⚠️
 - **Kein Testgeld:** Patenschaft bleibt `pending`, Urkunde ohne Link. Im Pitch offen sagen.
 - **Demo-Laptop fällt aus:** Dean startet alles mit deiner `.env` (um 16:00 geprobt). Ohne Tunnel nur localhost.
 - **Guthaben leer:** Percept-1 → `simulate.py` und Video. Grok Build → Gratis-Plan, notfalls Claude Code (zählt nicht als Grok Build). Testgeld → wie „kein Testgeld“.
+- **„limit is 5 concurrent sessions“ im Agent-Log** (13:09 schon passiert ✅): Der Percept-1-Schlüssel erlaubt 5 Gespräche gleichzeitig. Alle drücken „End“ und schließen `talk.html` (die Seite gibt das Gespräch jetzt auch beim Schließen frei), 30 s warten. Im Team höchstens 3 gleichzeitig testen.
 - **Verbindung bricht ab (Beta):** Das Gespräch ist dann zu Ende. `talk.html` neu laden. Auf der Bühne: *"Let me call the tree again."*
 - **Geheimnis im Repo:** nicht `--force` pushen. Schlüssel beim Anbieter sperren und neu anlegen, neuen Wert in `.env`, Datei bereinigen.
 
