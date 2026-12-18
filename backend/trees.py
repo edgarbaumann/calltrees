@@ -157,11 +157,8 @@ def load_register() -> dict | None:
         return None
 
 
-def tree_by_id(tree_id: int) -> dict | None:
-    data = load_register()
-    if not data or tree_id not in data["by_id"]:
-        return None
-    lat, lon, _, species, street, district, year, trunk, height, crown = data["by_id"][tree_id]
+def _tree_from_row(data: dict, row: list) -> dict:
+    lat, lon, tree_id, species, street, district, year, trunk, height, crown = row
 
     def measure(index: int) -> str | None:
         value = data["sizes"][index]
@@ -174,6 +171,59 @@ def tree_by_id(tree_id: int) -> dict | None:
         "height": measure(height), "crown": measure(crown), "trunk_cm": trunk or None,
         "lat": lat / 1e6, "lon": lon / 1e6, "distance_m": None, "demo": False, "source": SOURCE,
     }
+
+
+def tree_by_id(tree_id: int) -> dict | None:
+    data = load_register()
+    if not data or tree_id not in data["by_id"]:
+        return None
+    return _tree_from_row(data, data["by_id"][tree_id])
+
+
+def suggest_trees(
+    district: int | None = None,
+    query: str | None = None,
+    count: int = 5,
+    exclude_ids: set[int] | None = None,
+) -> list[dict]:
+    """Pick multiple real planted Vienna street trees for bulk sponsorship."""
+    limit = max(1, min(int(count), 20))
+    data = load_register()
+    if not data:
+        return [dict(DEMO_TREE)]
+    exclude = exclude_ids or set()
+    q = (query or "").strip().lower()
+    matching_streets = None
+    if q:
+        matching_streets = {
+            idx for idx, name in enumerate(data["streets"]) if q in (name or "").lower()
+        }
+    picked: list[dict] = []
+    seen_streets: set[int] = set()
+    secondary: list[list] = []
+    for row in data["points"]:
+        tid = row[2]
+        if tid in exclude or not row[6]:
+            continue
+        if district and row[5] != district:
+            continue
+        if matching_streets is not None and row[4] not in matching_streets:
+            continue
+        # Prefer spreading across streets when browsing a whole district.
+        if matching_streets is None and row[4] in seen_streets:
+            if len(secondary) < limit * 2:
+                secondary.append(row)
+            continue
+        seen_streets.add(row[4])
+        picked.append(_tree_from_row(data, row))
+        if len(picked) >= limit:
+            break
+    if len(picked) < limit:
+        for row in secondary:
+            picked.append(_tree_from_row(data, row))
+            if len(picked) >= limit:
+                break
+    return picked
 
 
 def _nearby(lat: float, lon: float) -> dict | None:

@@ -1,0 +1,267 @@
+"""Real user registration, login, and HttpOnly session auth backed by SQLite."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DB = Path(__file__).resolve().parent / "users.db"
+
+SESSION_COOKIE = "calltrees_session"
+SESSION_TTL_S = 7 * 24 * 3600  # 7 days
+SCRYPT_N = 16384
+SCRYPT_R = 8
+SCRYPT_P = 1
+SCRYPT_DKLEN = 32
+EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+
+_DB_LOCK = threading.Lock()
+
+
+def db_path() -> Path:
+    return Path(os.getenv("USERS_DB_FILE") or DEFAULT_DB)
+
+
+@contextmanager
+def _connect():
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with _DB_LOCK, _connect() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                company TEXT,
+                account_type TEXT NOT NULL DEFAULT 'citizen',
+                password_hash TEXT NOT NULL,
+                google_sub TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at REAL NOT NULL,
+                expires_at REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+            """
+        )
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "google_sub" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL")
+
+
+def normalize_email(raw: str) -> str:
+    email = (raw or "").strip().lower()
+    if not email or len(email) > 254 or not EMAIL_RE.match(email):
+        raise ValueError("Please enter a valid email address.")
+    return email
+
+
+def hash_password(password: str) -> str:
+    if not isinstance(password, str) or len(password) < 8 or len(password) > 128:
+        raise ValueError("Password must be between 8 and 128 characters.")
+    salt = secrets.token_bytes(16)
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=SCRYPT_N,
+        r=SCRYPT_R,
+        p=SCRYPT_P,
+        dklen=SCRYPT_DKLEN,
+    )
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${derived.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if not password or not stored:
+        return False
+    try:
+        algo, n_s, r_s, p_s, salt_hex, hash_hex = stored.split("$")
+        if algo != "scrypt":
+            return False
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=bytes.fromhex(salt_hex),
+            n=int(n_s),
+            r=int(r_s),
+            p=int(p_s),
+            dklen=len(bytes.fromhex(hash_hex)),
+        )
+        return hmac.compare_digest(derived, bytes.fromhex(hash_hex))
+    except Exception:
+        return False
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _public_user(row: sqlite3.Row) -> dict:
+    return {
+        "id": int(row["id"]),
+        "email": row["email"],
+        "name": row["name"],
+        "company": row["company"],
+        "account_type": row["account_type"],
+        "google_linked": bool(row["google_sub"]) if "google_sub" in row.keys() else False,
+        "created_at": row["created_at"],
+    }
+
+
+def register_user(
+    email: str,
+    password: str,
+    name: str,
+    company: str | None = None,
+    account_type: str = "citizen",
+) -> dict:
+    clean_email = normalize_email(email)
+    clean_name = (name or "").strip()
+    if not clean_name or len(clean_name) > 60:
+        raise ValueError("Name must be between 1 and 60 characters.")
+    clean_type = "company" if account_type == "company" else "citizen"
+    clean_company = (company or "").strip() or None
+    if clean_company and len(clean_company) > 80:
+        raise ValueError("Company name must be at most 80 characters.")
+    if clean_type == "company" and not clean_company:
+        raise ValueError("Company name is required for company accounts.")
+    pw_hash = hash_password(password)
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        try:
+            cursor = conn.execute(
+                """
+                INSERT INTO users (email, name, company, account_type, password_hash, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (clean_email, clean_name, clean_company, clean_type, pw_hash, created_at),
+            )
+            user_id = cursor.lastrowid
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        except sqlite3.IntegrityError:
+            raise FileExistsError("An account with this email already exists.") from None
+    return _public_user(row)
+
+
+def authenticate_user(email: str, password: str) -> dict | None:
+    try:
+        clean_email = normalize_email(email)
+    except ValueError:
+        return None
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+    if row is None:
+        # Constant-time dummy work to avoid easy timing enumeration.
+        hashlib.scrypt(b"dummy", salt=b"0123456789abcdef", n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=SCRYPT_DKLEN)
+        return None
+    if not verify_password(password, row["password_hash"]):
+        return None
+    return _public_user(row)
+
+
+def create_session(user_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    expires = now + SESSION_TTL_S
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (_token_hash(token), int(user_id), now, expires),
+        )
+    return token
+
+
+def get_session_user(token: str | None) -> dict | None:
+    if not token or len(token) < 16 or len(token) > 256:
+        return None
+    now = time.time()
+    hashed = _token_hash(token)
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT u.* FROM sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ? AND s.expires_at > ?
+            """,
+            (hashed, now),
+        ).fetchone()
+    return _public_user(row) if row is not None else None
+
+
+def delete_session(token: str | None) -> None:
+    if not token:
+        return
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+
+
+def upsert_google_user(
+    google_sub: str,
+    email: str,
+    name: str,
+    account_type: str = "citizen",
+    company: str | None = None,
+) -> dict:
+    """Find or create a local user for a server-verified Google identity."""
+    sub = (google_sub or "").strip()
+    if not sub or len(sub) > 128:
+        raise ValueError("Invalid Google subject.")
+    clean_email = normalize_email(email)
+    clean_name = ((name or "").strip() or clean_email.split("@")[0])[:60]
+    clean_type = "company" if account_type == "company" else "citizen"
+    clean_company = (company or "").strip()[:80] or None
+
+    init_db()
+    with _DB_LOCK, _connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE google_sub = ?", (sub,)).fetchone()
+        if row is not None:
+            return _public_user(row)
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+        if row is not None:
+            conn.execute("UPDATE users SET google_sub = ? WHERE id = ?", (sub, row["id"]))
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+            return _public_user(updated)
+        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        cursor = conn.execute(
+            """
+            INSERT INTO users (email, name, company, account_type, password_hash, google_sub, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (clean_email, clean_name, clean_company, clean_type, "!google-only", sub, created_at),
+        )
+        created = conn.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return _public_user(created)

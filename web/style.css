@@ -13,6 +13,8 @@
   --green: #16563a;
   --tint: #e7f1e4;
   --warn: #8d5211;
+  --road: #a85614;
+  --road-tint: #fbf0e1;
   --serif: Fraunces, Georgia, serif;
   --sans: "DM Sans", sans-serif;
   --round: 22px;
@@ -31,6 +33,8 @@
   --green: #add798;
   --tint: #264636;
   --warn: #f0c77c;
+  --road: #f0b068;
+  --road-tint: #352719;
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, ul, ol, dl, p, dd { margin: 0 }
@@ -96,6 +100,7 @@ h1 em { font-weight: 480; color: var(--green) }
 [data-theme=dark] .primary:hover { background: #c4e7ac }
 .primary .icon { width: 21px; height: 21px; stroke-width: 2 }
 .how { min-height: 48px; color: var(--ink) }
+.hero-actions .how { padding: 0 16px; border-radius: 60px; background: color-mix(in srgb, var(--sky) 82%, transparent); backdrop-filter: blur(6px) }
 .how .icon { width: 23px; height: 23px }
 .how:hover { text-decoration: underline; text-underline-offset: 5px }
 .voice { position: absolute; top: 28%; right: 10.2%; display: flex; align-items: center; justify-content: center; gap: 4px; background: #fffef1; width: clamp(91px, 7.3vw, 126px); aspect-ratio: 1.85; border-radius: 100px; box-shadow: 0 5px 25px #0b2f2329; transform: rotate(-5deg) }
@@ -202,7 +207,7 @@ dialog p { margin-block: 10px }
 .input-row .primary { padding-inline: 20px; font-size: 16px }
 
 /* The projector view prioritizes the selected tree and latest certificate. */
-.stage :is(nav,.tools,.hero,#stage-link,.map-button,#legend) { display: none }
+.stage :is(nav,.tools,.hero,#stage-link,.map-button,#legend,.pillars,.section-head,.profile-actions,.roads-panel,.companies-band) { display: none }
 .stage main { display: grid; min-height: calc(100dvh - clamp(74px, 5.55vw, 90px) - 70px) }
 .stage .wrap { width: 94% }
 .stage .explorer { grid-template-columns: 1.05fr 1fr; grid-template-rows: 1fr auto; padding-top: 2.5vh }
@@ -372,3 +377,163 @@ dialog p { margin-block: 10px }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }
+
+/* Account pill & customer-facing buttons */
+.account-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 32px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 650; white-space: nowrap }
+.account-pill:hover { background: var(--tint); border-color: var(--green); color: var(--green) }
+.account-pill.signed-in { background: var(--tint); border-color: transparent; color: var(--green) }
+.account-pill .icon { width: 17px; height: 17px }
+#account-count { font-size: 12px; min-width: 20px; padding: 1px 6px; background: var(--green); color: var(--paper); border-radius: 12px; font-weight: 700; text-align: center }
+
+.secondary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 54px; padding: 0 24px; border-radius: 60px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 650; white-space: nowrap }
+.secondary-btn:hover:not(:disabled) { border-color: var(--green); background: var(--tint); color: var(--green); transform: translateY(-1px) }
+.secondary-btn .icon { width: 19px; height: 19px }
+.primary.compact, .secondary-btn.compact { min-height: 44px; padding: 0 18px; font-size: 14.5px }
+.primary.full { width: 100%; margin-top: 8px }
+
+/* Two focus pillars: Trees & Rough Roads */
+.pillars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); padding-top: clamp(24px, 2.4vw, 38px) }
+.pillar-card { display: flex; flex-direction: column; gap: 10px; padding: clamp(22px, 2vw, 30px); border-radius: var(--round); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--lift); transition: transform .2s, border-color .2s, box-shadow .2s }
+.pillar-card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px #142f2414 }
+.pillar-trees { border-top: 4px solid var(--green) }
+.pillar-trees:hover { border-color: var(--green) }
+.pillar-roads { border-top: 4px solid var(--road) }
+.pillar-roads:hover { border-color: var(--road) }
+.pillar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.pillar-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 760; letter-spacing: .08em; text-transform: uppercase }
+.pillar-badge .icon { width: 15px; height: 15px }
+.pillar-trees .pillar-badge { background: var(--tint); color: var(--green) }
+.pillar-roads .pillar-badge { background: var(--road-tint); color: var(--road) }
+.pillar-stat { font-size: 13px; font-weight: 600; color: var(--muted) }
+.pillar-card h2 { font-size: clamp(24px, 2vw, 32px); margin-top: 4px }
+.pillar-card p { font-size: 15px; color: var(--body); line-height: 1.5 }
+.pillar-cta { margin-top: auto; padding-top: 6px; font-size: 14.5px; font-weight: 700 }
+.pillar-trees .pillar-cta { color: var(--green) }
+.pillar-roads .pillar-cta { color: var(--road) }
+
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding-top: clamp(30px, 3vw, 48px) }
+.section-head h2 { font-size: clamp(30px, 2.7vw, 44px); margin-top: 8px }
+.section-sub { max-width: 34em; color: var(--muted); font-size: 15px }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line) }
+
+/* Prominent Rough Roads section */
+.roads-panel { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--gap); margin-top: clamp(28px, 3vw, 44px); padding: clamp(24px, 2.6vw, 42px); border-radius: var(--round); border: 1px solid var(--line); border-left: 5px solid var(--road); background: var(--surface); box-shadow: var(--lift) }
+.road-eyebrow { color: var(--road) }
+.roads-copy h2 { font-size: clamp(28px, 2.5vw, 42px); margin: 10px 0 12px }
+.roads-copy > p { color: var(--body); max-width: 44ch }
+.road-primary { background: var(--road); color: #fffef6 }
+.road-primary:hover:not(:disabled) { background: #89430c }
+[data-theme=dark] .road-primary { background: var(--road); color: var(--paper) }
+[data-theme=dark] .road-primary:hover:not(:disabled) { background: #f6c48a }
+.road-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px }
+.chip { padding: 7px 13px; border-radius: 20px; border: 1px solid var(--line); background: var(--paper); font-size: 13.5px; font-weight: 600; color: var(--body) }
+.chip:hover, .chip.active { background: var(--tint); border-color: var(--green); color: var(--green) }
+.roads-panel .chip:hover { background: var(--road-tint); border-color: var(--road); color: var(--road) }
+.road-card { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: clamp(20px, 2vw, 28px); border-radius: 18px; background: var(--road-tint); border: 1px solid color-mix(in srgb, var(--road) 22%, var(--line)) }
+.road-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.road-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 760; letter-spacing: .09em; text-transform: uppercase; color: var(--road) }
+.road-tag .icon { width: 16px; height: 16px }
+.road-distance { font-size: 13px; font-weight: 650; color: var(--muted) }
+.road-result strong { display: block; font-family: var(--serif); font-size: clamp(24px, 2vw, 32px); color: var(--ink); line-height: 1.1; margin-bottom: 6px }
+.road-result p, .road-result div { font-size: 15px; color: var(--body) }
+.road-actions { display: flex; flex-wrap: wrap; gap: 10px }
+
+/* Prominent For Companies / Corporate ESG Impact Proof section */
+.companies-band { margin-top: clamp(34px, 3.6vw, 56px); padding-block: clamp(38px, 4.2vw, 64px); background: var(--tint); border-block: 1px solid var(--line) }
+.companies-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); gap: clamp(24px, 3vw, 48px); align-items: start }
+.companies-intro h2 { font-size: clamp(32px, 3.1vw, 50px); margin: 12px 0 16px }
+.companies-lead { font-size: 17px; line-height: 1.55; max-width: 54ch; color: var(--body) }
+.companies-pillars { display: grid; gap: 14px; margin: 24px 0 26px }
+.company-point { display: flex; align-items: flex-start; gap: 14px; padding: 15px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line) }
+.company-point .icon { width: 22px; height: 22px; color: var(--green); margin-top: 2px }
+.company-point strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 2px }
+.company-point p { font-size: 14.5px; color: var(--body) }
+.companies-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px }
+.legal-note { max-width: 56ch }
+
+.impact-board { padding: clamp(22px, 2.2vw, 32px); border-radius: var(--round); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--lift) }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px }
+.board-head h3 { font-size: 26px }
+.board-tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 14px; background: var(--tint); color: var(--green) }
+.board-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); margin-bottom: 18px }
+.board-metrics dt { font-size: 12.5px; color: var(--muted) }
+.board-metrics dd { font-size: clamp(22px, 1.7vw, 28px); margin-top: 2px }
+.board-list { display: grid; gap: 12px }
+.board-company { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper) }
+.board-company-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
+.board-company strong { color: var(--ink); font-size: 16px }
+.board-company span { color: var(--green); font-weight: 700; font-size: 14.5px }
+.board-company small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px }
+.board-company-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 13.5px }
+
+/* Account, Auth & Sponsor Dialogs */
+#account-dialog { width: min(620px, 94vw) }
+#sponsor-dialog { width: min(500px, 94vw) }
+.tab-row, .role-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); margin: 18px 0 14px }
+.tab-btn, .role-opt { min-height: 40px; border-radius: 10px; font-size: 14.5px; font-weight: 650; color: var(--muted) }
+.tab-btn.active, .role-opt.active { background: var(--surface); color: var(--green); box-shadow: 0 1px 4px #142f2414 }
+.auth-form { display: grid; gap: 14px }
+.auth-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; color: var(--ink) }
+.auth-form input { width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; color: var(--ink) }
+.auth-form input:focus { border-color: var(--green) }
+.form-alert { padding: 11px 14px; border-radius: 12px; background: #fbe9e7; color: #8c2318; font-size: 14px; font-weight: 600; margin-bottom: 12px }
+[data-theme=dark] .form-alert { background: #3e1f1c; color: #ffb4ab }
+.account-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-right: 42px; margin-bottom: 18px; flex-wrap: wrap }
+.account-head h2 { margin: 6px 0 4px; padding-right: 0; font-size: 32px }
+.account-type-badge { display: inline-block; padding: 4px 10px; border-radius: 14px; background: var(--tint); color: var(--green); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em }
+.account-certs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px }
+.account-certs-head h3 { margin: 0; font-size: 24px }
+.impact-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px }
+.impact-head h3 { margin: 0; font-size: 22px }
+.sponsor-target { font-weight: 650; color: var(--ink); padding: 12px 14px; border-radius: 12px; background: var(--tint); margin-bottom: 14px }
+.amount-chips { display: flex; gap: 8px; flex-wrap: wrap }
+
+@media (max-width: 940px) {
+  .pillars, .roads-panel, .companies-grid { grid-template-columns: 1fr }
+  .section-head { flex-direction: column; align-items: flex-start }
+}
+@media (max-width: 540px) {
+  .account-pill { min-height: 36px; padding: 0 11px; font-size: 13px }
+  .hero-actions { flex-wrap: wrap }
+  .board-metrics { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px }
+}
+
+/* Google Sign-In & Bulk Sponsorship Dialog */
+.roads-bulk-cta { margin: 4px 0 14px }
+.google-auth-wrap { display: grid; gap: 10px; margin-bottom: 14px }
+#google-gsi-btn { display: flex; justify-content: center; min-height: 0 }
+.google-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 650 }
+.google-btn:hover { background: var(--tint); border-color: var(--green) }
+.setup-note { padding: 12px 14px; border-radius: 12px; background: var(--tint); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45 }
+.setup-note strong { display: block; color: var(--ink); margin-bottom: 4px }
+.setup-note code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--surface) }
+.auth-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 4px 0 14px }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line) }
+
+#batch-dialog { width: min(680px, 95vw) }
+.batch-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+.batch-controls input, .batch-controls select { flex: 1 1 140px; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px }
+.batch-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 8px; font-size: 14px }
+.batch-list-actions { display: flex; gap: 14px; font-size: 13.5px }
+.batch-list { max-height: 230px; overflow-y: auto; display: grid; gap: 8px; padding: 4px 2px 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line) }
+.batch-item { display: flex; align-items: flex-start; gap: 11px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); cursor: pointer }
+.batch-item:has(input:checked) { border-color: var(--green); background: var(--tint) }
+.batch-item input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--green); flex-shrink: 0 }
+.batch-item strong { display: block; color: var(--ink); font-size: 14.5px }
+.batch-item small { display: block; color: var(--muted); font-size: 13px }
+.batch-footer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+@media (max-width: 600px) {
+  .batch-footer-grid { grid-template-columns: 1fr }
+}
+
+/* Standalone tab panels */
+.tab-hero { padding-block: clamp(30px, 3.2vw, 52px); border-bottom: 1px solid var(--line) }
+.tab-hero-roads { background: var(--road-tint) }
+.tab-hero h1 { font-size: clamp(44px, 4.4vw, 72px); margin: 12px 0 14px }
+.tab-hero-roads h1 em { color: var(--road) }
+.tab-hero p { font-size: clamp(16px, 1.25vw, 20px); max-width: 54ch; color: var(--body) }
+.road-map-wrap { margin-top: var(--gap) }
+#road-map-holder { height: 420px; min-height: 340px }
+.companies-tab-view { margin-top: 0; border-top: 0; min-height: calc(100dvh - 160px) }
+.companies-intro h1 { font-size: clamp(42px, 4.1vw, 68px); margin: 12px 0 16px }
+.board-head h2 { font-size: 28px }
