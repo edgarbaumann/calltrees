@@ -62,8 +62,10 @@ Windows blockiert auf deinem Laptop zwei Programmteile: `av` (für Percept-1) un
 - ✅ Block 4: `find_tree` versteht englisch klingende Adressen (5/5), zweiter Versuch ohne Hausnummer, Protokollzeile je Werkzeug (a81c20d).
 - ✅ Block 6: 18 geprüfte Bühnen-Bäume als Ersatz in `backend/stage_trees.json`, Straßennamen gesäubert (8cc55cf).
 - ✅ Plan B: `python backend/simulate.py "Vienna University of Economics"` (8cc55cf).
-- ⏳ Block 5: Krypto anbinden, sobald Edgar `crypto/adoption.py` teilt. Die `GREETING`-Zeile, sobald Lukas `## Greeting` teilt.
-- ⏳ Ersatz-Seite `web/live.html`, falls Deans Seite um 14:00 nicht steht.
+- ✅ Begrüßung = Lukas' Sätze (728eb09).
+- ✅ Block 5: Edgars `crypto/adoption.py` (a0afcb5) in Ubuntu geprüft: Tests ALL OK, Trockenlauf OK, Import im Server OK. **Wallet hat 0 Test-AVAX → Faucet (du).**
+- ✅ Ersatz-Seite `web/live.html` (6346583): Karte, Baum, „What the agent did“, Zertifikate; `?stage=1` für den Beamer.
+- ⏳ Erster echter Testlauf: nach dem Faucet `python backend/check.py --adopt` (Start-Lotse).
 Du: testen und sprechen, Patenschaft per Sprache, Bühne. Die Grok-Build-Aufträge unten sind für diese Blöcke nur noch Nachschlagewerk.
 
 ### Block 1 · 12:30–12:50 · Einrichtung (20 min)

@@ -81,6 +81,9 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 - **Plan B:** `AttributeError` bei `raw_transaction`, `rawTransaction` oder `.hex()` → „Prüf mit pip show web3 die Version und schau nach, wie das Feld heute heißt; Hash immer per Web3.to_hex.“ Nach 15 min: `blockiert seit 15 min: crypto`.
 - **Warten / Agenten:** aufs Testgeld · **zwei Agenten** ab 13:05: Agent 1 `crypto/adoption.py`, Agent 2 `crypto/check_tx.py` (Auftrag 2).
 
+> **Stand 13:37 (Nils' Seite):** `crypto/adoption.py` (a0afcb5) geprüft – deine Tests ALL OK, Trockenlauf mit Chain 43113 und unserer Wallet, der Server importiert die Funktion. Guthaben der Wallet: **0** → ein echter Testlauf braucht zuerst Test-AVAX vom Faucet (macht Nils). Bis dahin zeigt der Server „pending“, das ist so gewollt.
+> **Abgabetext:** Seit 13:30 baut Claude Code Nils' Teil (Server und Sprach-Agent). Bitte in `docs/abgabe.md` nicht nur „starter pack“, sondern: „Claude Code built the server and the voice agent (role A); the web page, the tree's personality and the blockchain part were built in Grok Build.“ Fertige Fassung steht in C-buehne.md, Punkt 7 und „How the team used Grok Build“.
+
 ### Block 3 · 13:20–13:50 · Echter Testlauf, Link prüfen (30 min)
 
 - **Auftrag 2:**
