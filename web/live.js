@@ -185,8 +185,44 @@ const GENERA = {
   Juglans: "Walnut", Morus: "Mulberry", Zelkova: "Zelkova"
 };
 
-const specimens = { Fraxinus: "0 0", Acer: "50% 0", Tilia: "100% 0",
-  Ginkgo: "0 100%", Quercus: "50% 100%", Hibiscus: "100% 100%" };
+// Sheet 1 (botany.webp): Fraxinus, Acer, Tilia, Ginkgo, Quercus, Hibiscus
+// Sheet 2 (botany-2.webp): Platanus, Aesculus, Pinus/conifer, Prunus/blossom, Betula/broadleaf, Robinia/pinnate
+const SPECIMEN_MAP = {
+  Fraxinus: [1, "0 0"], Juglans: [1, "0 0"], Ailanthus: [1, "0 0"], Pterocarya: [1, "0 0"],
+  Phellodendron: [1, "0 0"], Gymnocladus: [1, "0 0"], Sorbus: [1, "0 0"], Sambucus: [1, "0 0"],
+  Acer: [1, "50% 0"], Liquidambar: [1, "50% 0"], Liriodendron: [1, "50% 0"],
+  Tilia: [1, "100% 0"], Catalpa: [1, "100% 0"], Paulownia: [1, "100% 0"], Cercis: [1, "100% 0"],
+  Corylus: [1, "100% 0"], Morus: [1, "100% 0"], Chitalpa: [1, "100% 0"], Davidia: [1, "100% 0"],
+  Cercidiphyllum: [1, "100% 0"], Syringa: [1, "100% 0"],
+  Ginkgo: [1, "0 100%"],
+  Quercus: [1, "50% 100%"], Fagus: [1, "50% 100%"], Castanea: [1, "50% 100%"],
+  Hibiscus: [1, "100% 100%"], Magnolia: [1, "100% 100%"], Cornus: [1, "100% 100%"], Elaeagnus: [1, "100% 100%"],
+  Platanus: [2, "0 0"],
+  Aesculus: [2, "50% 0"],
+  Pinus: [2, "100% 0"], Picea: [2, "100% 0"], Abies: [2, "100% 0"], Larix: [2, "100% 0"],
+  Taxus: [2, "100% 0"], Thuja: [2, "100% 0"], Cedrus: [2, "100% 0"], Juniperus: [2, "100% 0"],
+  Pseudotsuga: [2, "100% 0"], Chamaecyparis: [2, "100% 0"], Platycladus: [2, "100% 0"],
+  Metasequoia: [2, "100% 0"], Sequoiadendron: [2, "100% 0"], Sequoia: [2, "100% 0"],
+  Tsuga: [2, "100% 0"], Cryptomeria: [2, "100% 0"], Cupressus: [2, "100% 0"], Calocedrus: [2, "100% 0"],
+  Prunus: [2, "0 100%"], Pyrus: [2, "0 100%"], Malus: [2, "0 100%"], Crataegus: [2, "0 100%"],
+  Amelanchier: [2, "0 100%"], Mespilus: [2, "0 100%"], Cydonia: [2, "0 100%"], Chaenomeles: [2, "0 100%"],
+  Betula: [2, "50% 100%"], Carpinus: [2, "50% 100%"], Ulmus: [2, "50% 100%"], Celtis: [2, "50% 100%"],
+  Populus: [2, "50% 100%"], Salix: [2, "50% 100%"], Alnus: [2, "50% 100%"], Ostrya: [2, "50% 100%"],
+  Zelkova: [2, "50% 100%"], Parrotia: [2, "50% 100%"], Ficus: [2, "50% 100%"], Eucommia: [2, "50% 100%"],
+  Robinia: [2, "100% 100%"], Gleditsia: [2, "100% 100%"], Sophora: [2, "100% 100%"],
+  Styphnolobium: [2, "100% 100%"], Koelreuteria: [2, "100% 100%"], Laburnum: [2, "100% 100%"],
+  Cladrastis: [2, "100% 100%"], Albizia: [2, "100% 100%"], Maackia: [2, "100% 100%"]
+};
+function specimenFor(sp, raw = "") {
+  if (sp?.genus && Object.hasOwn(SPECIMEN_MAP, sp.genus)) return SPECIMEN_MAP[sp.genus];
+  const text = (String(raw || "") + " " + (sp?.german || "")).toLowerCase();
+  if (/kiefer|fichte|tanne|lärche|eibe|zypresse|zeder|thuja|nadel|pine|spruce|fir/.test(text)) return [2, "100% 0"];
+  if (/kirsch|apfel|birne|pflaume|blüte|dorn|cherry|apple|pear|magnol/.test(text)) return [2, "0 100%"];
+  if (/kastanie|chestnut/.test(text)) return [2, "50% 0"];
+  if (/platane|plane/.test(text)) return [2, "0 0"];
+  if (/robinie|akazie|schnurbaum|gledits/.test(text)) return [2, "100% 100%"];
+  return [2, "50% 100%"];
+}
 const districts = ["", "Innere Stadt", "Leopoldstadt", "Landstraße", "Wieden", "Margareten",
   "Mariahilf", "Neubau", "Josefstadt", "Alsergrund", "Favoriten", "Simmering", "Meidling",
   "Hietzing", "Penzing", "Rudolfsheim-Fünfhaus", "Ottakring", "Hernals", "Währing",
@@ -237,9 +273,10 @@ function renderTree(t, adoptions = state.adoptions || []) {
   }
   if ($("sponsor-tree-btn")) $("sponsor-tree-btn").disabled = !t?.tree_id;
   const sp = species(t?.species);
-  const position = Object.hasOwn(specimens, sp.genus) && specimens[sp.genus];
-  $("specimen").classList.toggle("botanical", !!position);
-  $("specimen").style.backgroundPosition = position || "";
+  const spec = t ? specimenFor(sp, t.species) : null;
+  $("specimen").classList.toggle("botanical", !!spec);
+  $("specimen").classList.toggle("botanical-2", spec?.[0] === 2);
+  $("specimen").style.backgroundPosition = spec ? spec[1] : "";
   $("name").textContent = t ? sp.common : "Ready to talk?";
   $("name").classList.toggle("long", !t || sp.common.length > 10);
   $("latin").textContent = t ? sp.latin : "";
