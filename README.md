@@ -8,6 +8,8 @@ Built at the Grok Build Hackathon Vienna, 18 Dec 2026.
 
 Live web preview: https://calltrees.vercel.app
 
+Demo video (48 s, English voiceover): [web/trailer.mp4](web/trailer.mp4)
+
 ## The problem
 
 Vienna maintains over 393,000 documented trees, including over 99,000 street trees. Around 150 staff and 50 watering trucks deliver roughly 400,000 liters of water per day. Young trees without automatic irrigation must be watered by hand for four years (wien.gv.at/umwelt/stadtbaeume).
