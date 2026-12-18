@@ -22,7 +22,7 @@ Fallback address: Argentinierstraße 20. If the call sticks for more than 20 sec
 
 **[2:25 Dean]** Why a chain? Companies fund, citizens care, the chain proves it. A company that funds the care of street trees gets a public proof per tree: payment, tree number, time.
 
-**[2:40 Dean]** Honest limits: English only today. Testnet play money. The chain proves the money, not that the tree thrives. The camera is the model's impression, not a diagnosis. We are not an official city service. Call a Tree. Vienna's trees can talk now.
+**[2:40 Dean]** Honest limits: German voice calls today, English web UI. Testnet play money. The chain proves the money, not that the tree thrives. The camera is the model's impression, not a diagnosis. We are not an official city service. Call a Tree. Vienna's trees can talk now.
 
 ## Video script, 2 minutes, English
 
@@ -35,7 +35,7 @@ Film the phone and the laptop together. Laptop shows `index.html?stage=1`. Lukas
 | 0:30–0:50 | A ginkgo leaf in front of the camera | Lukas: "Is this one of your leaves?" The tree reacts. |
 | 0:50–1:20 | Certificate, then the explorer | Lukas: "I'd like to adopt you. I'm Lukas, ten euros." Then: "Yes." Nils opens the link. |
 | 1:20–1:45 | Stage view and Impact proof | Dean: "Percept-1 by Mazed hears, speaks, and sees through LiveKit. It calls two tools: find_tree searches Vienna's open register of over 230,000 city trees, adopt writes the sponsorship to the Avalanche Fuji testnet. Companies fund, citizens care, the chain proves it." |
-| 1:45–2:00 | The team | Dean: "Limits: English only, testnet play money. Built in six hours with Grok Build and Claude Code. Call a Tree." |
+| 1:45–2:00 | The team | Dean: "Limits: German voice calls today, testnet play money. Built in six hours with Grok Build and Claude Code. Call a Tree." |
 
 If the certificate stays pending, leave it and say so. Do not call it a climate claim.
 

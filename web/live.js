@@ -311,7 +311,7 @@ function resolveTreeAge(a, currentTree) {
   }
   if (!Number.isFinite(age) || age <= 0) return { age: 8, rings: 8, planted: null };
   const exact = Math.max(1, Math.round(age));
-  return { age: exact, rings: Math.min(60, exact), planted: Number.isFinite(planted) && planted > 1700 ? planted : null };
+  return { age: exact, rings: Math.min(40, exact), planted: Number.isFinite(planted) && planted > 1700 ? planted : null };
 }
 function requestMissingAdoptionAges(list) {
   if (!indexReady || !indexWorker || !list?.length) return;
@@ -352,18 +352,18 @@ function buildRingSvg(ringCount, seed) {
   }
   return svg;
 }
-function buildRingCertificate(a, currentTree) {
+function buildRingCertificate(a, currentTree, { tag = "li", big = false } = {}) {
   const info = resolveTreeAge(a, currentTree);
   const seed = ((Number(a.certificate_id) || 1) * 1.37 + (Number(a.tree_id) || 7) * 0.19) % 10;
   const isRoad = a.kind === "pothole";
-  const item = el("li", null, "ring-cert");
+  const item = el(tag, null, "ring-cert" + (big ? " ring-cert-stage" : ""));
   item.dataset.rings = String(info.rings);
   item.dataset.age = String(info.age);
   const disc = el("div", null, "ring-disc");
   disc.append(buildRingSvg(info.rings, seed));
   const core = el("div", null, "ring-core");
-  const meta = el("small", "#" + a.certificate_id + " · " + info.age + (info.age === 1 ? " ring" : " rings"), "ring-meta");
-  if (info.planted) meta.title = "Planted " + info.planted + " (" + info.age + " years old)";
+  const meta = el("small", "#" + a.certificate_id + " · " + info.rings + (info.rings === 1 ? " ring" : " rings"), "ring-meta");
+  if (info.planted) meta.title = "Planted " + info.planted + " (" + info.age + " years)";
   core.append(meta, el("strong", String(a.sponsor || "Visitor"), "ring-sponsor"));
   if (a.company) core.append(el("span", String(a.company), "ring-company"));
   core.append(el("div", "€" + a.amount + " · play money", "ring-amount"));
@@ -372,8 +372,8 @@ function buildRingCertificate(a, currentTree) {
   if (place) core.append(el("div", place, "ring-place"));
   const chainBox = el("div", null, "ring-chain");
   if (/^https:\/\//i.test(a.tx_url || "")) {
-    chainBox.append(el("span", "Fuji testnet", "ring-status is-chain"));
-    const link = el("a", "View tx ↗", "ring-tx text-link");
+    chainBox.append(el("span", "On Avalanche Fuji testnet", "ring-status is-chain"));
+    const link = el("a", "View transaction", "ring-tx text-link");
     link.href = a.tx_url; link.target = "_blank"; link.rel = "noopener";
     chainBox.append(link);
   } else {
@@ -382,10 +382,51 @@ function buildRingCertificate(a, currentTree) {
   core.append(chainBox);
   disc.append(core);
   item.append(disc);
+  if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
   return item;
 }
 
-function renderCertificates(list) {
+function buildLeaderboard(list) {
+  const byKey = new Map();
+  for (const a of list || []) {
+    const companyName = String(a.company || "").trim();
+    const sponsorName = String(a.sponsor || "").trim() || "Visitor";
+    const isCompany = !!companyName;
+    const name = isCompany ? companyName : sponsorName;
+    const key = (isCompany ? "company:" : "sponsor:") + name;
+    if (!byKey.has(key)) byKey.set(key, { name, isCompany, sum: 0, treeIds: new Set(), entries: 0 });
+    const row = byKey.get(key);
+    row.sum += Number(a.amount) || 0;
+    row.entries += 1;
+    if (a.tree_id != null) row.treeIds.add(Number(a.tree_id));
+  }
+  return Array.from(byKey.values())
+    .map(r => ({ name: r.name, isCompany: r.isCompany, sum: +r.sum.toFixed(2), trees: r.treeIds.size || r.entries }))
+    .sort((a, b) => b.sum - a.sum || b.trees - a.trees || a.name.localeCompare(b.name))
+    .slice(0, 5);
+}
+
+function renderLeaderboard(target, rows) {
+  if (!target) return;
+  target.replaceChildren();
+  if (!rows.length) {
+    target.append(el("li", "No sponsors yet — adopt a tree during a call.", "leaderboard-empty"));
+    return;
+  }
+  rows.forEach((row, idx) => {
+    const li = el("li", null, "leaderboard-row");
+    const rank = el("span", String(idx + 1), "lb-rank");
+    const who = el("div", null, "lb-who");
+    who.append(el("strong", row.name, "lb-name"));
+    if (row.isCompany) who.append(el("span", "Company", "lb-tag"));
+    const stats = el("div", null, "lb-stats");
+    stats.append(el("strong", "€" + row.sum, "lb-sum"), el("span", row.trees + (row.trees === 1 ? " tree" : " trees"), "lb-trees"));
+    li.append(rank, who, stats);
+    target.append(li);
+  });
+}
+
+function renderCertificates(list, currentTree = state.current_tree) {
   requestMissingAdoptionAges(list);
   $("count").hidden = !list.length;
   $("count").textContent = list.length;
@@ -393,7 +434,7 @@ function renderCertificates(list) {
   certs.replaceChildren();
   certs.hidden = false;
   if (!list.length) {
-    const empty = el("li", null, "empty");
+    const empty = el(stage ? "div" : "li", null, "empty");
     empty.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
     if (!stage) {
       const talk = el("a", $("talk").textContent, "text-link");
@@ -401,28 +442,18 @@ function renderCertificates(list) {
       talk.setAttribute("href", $("talk").getAttribute("href"));
       empty.append(talk);
     }
-    if (stage) certs.append(...empty.childNodes);
-    else certs.append(empty);
+    certs.append(empty);
   }
   const companies = new Map();
-  const entries = stage ? list.slice(-1) : list.slice().reverse();
-  for (const a of entries) {
-    const item = el(stage ? "div" : "li", null, "certificate");
-    const isRoad = a.kind === "pothole";
-    const details = el("div");
-    const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
-    const type = isRoad ? "Rough road" : species(a.species).common;
-    details.append(el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
-      el("strong", sponsor), el("span", [type, a.street].filter(Boolean).join(" · ")));
-    const amount = el("div");
-    amount.append(el("strong", "€" + a.amount + (stage ? " · play money" : "")), proof(a));
-    item.append(details, amount);
-    if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
-    certs.append(item);
-    if (a.company && !isRoad) {
+  for (const a of list) {
+    if (a.company && a.kind !== "pothole") {
       if (!companies.has(a.company)) companies.set(a.company, []);
       companies.get(a.company).push(a);
     }
+  }
+  const entries = stage ? list.slice(-1) : list.slice().reverse();
+  for (const a of entries) {
+    certs.append(buildRingCertificate(a, currentTree, { tag: stage ? "div" : "li", big: stage }));
   }
   const impact = $("impact-root");
   impact.hidden = !companies.size;
@@ -439,6 +470,13 @@ function renderCertificates(list) {
     }
   }
   impact.append(el("p", "The blockchain records the payment, tree number and time. The tree’s condition is unknown.", "hint"));
+
+  const lbRows = stage ? [] : buildLeaderboard(list);
+  if (!stage) {
+    renderLeaderboard($("inline-leaderboard"), lbRows);
+    renderLeaderboard($("dialog-leaderboard"), lbRows);
+  }
+  if ($("dialog-leaderboard-wrap")) $("dialog-leaderboard-wrap").hidden = stage;
 
   const inlineCerts = $("inline-certs");
   const summary = $("inline-certs-summary");
@@ -466,7 +504,7 @@ function renderCertificates(list) {
       inlineCerts.append(empty);
     } else {
       for (const a of list.slice(-3).reverse()) {
-        inlineCerts.append(buildRingCertificate(a, state.current_tree));
+        inlineCerts.append(buildRingCertificate(a, currentTree, { tag: "li", big: false }));
       }
     }
   }
@@ -1362,7 +1400,7 @@ async function refresh() {
     if (snapshot !== previous) {
       const items = data.adoptions || [];
       renderTree(selectedTree || data.current_tree, items);
-      renderCertificates(items);
+      renderCertificates(items, data.current_tree);
       renderLog(data.current_tree, items, data.current_pothole);
       if (!previous || JSON.stringify(data.current_pothole) !== JSON.stringify(state.current_pothole)) {
         renderRoad(data.current_pothole);
@@ -1379,7 +1417,7 @@ async function refresh() {
     status(false);
     if (!previous) {
       renderTree(selectedTree);
-      renderCertificates([]);
+      renderCertificates([], null);
       renderLog(null, []);
       state = {};
       renderRoad(null);

@@ -239,6 +239,16 @@
             <button type="button" class="text-link" data-open="roads">Check rough roads</button>
           </div>
         </article>
+        <article class="proof-card leaderboard-card" id="inline-leaderboard-card" aria-labelledby="inline-leaderboard-title">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>Community simulation</div>
+              <h2 id="inline-leaderboard-title">Top sponsors</h2>
+            </div>
+          </div>
+          <p class="leaderboard-note">Testnet play money, not a real donation ranking.</p>
+          <ol id="inline-leaderboard" class="leaderboard-list"></ol>
+        </article>
       </div>
     </section>
 <section class="companies-band" id="companies" aria-labelledby="companies-heading">
@@ -324,7 +334,12 @@
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
     <h2 id="cert-title">Certificates</h2>
     <p class="hint">Avalanche Fuji testnet · Play money only</p>
-    <ul id="certs"></ul>
+    <ul id="certs" class="ring-cert-list"></ul>
+    <section id="dialog-leaderboard-wrap" class="dialog-leaderboard" aria-labelledby="dialog-leaderboard-title">
+      <h3 id="dialog-leaderboard-title">Top sponsors</h3>
+      <p class="leaderboard-note">Testnet play money, not a real donation ranking.</p>
+      <ol id="dialog-leaderboard" class="leaderboard-list"></ol>
+    </section>
     <div id="impact-root" hidden></div>
   </dialog>
   <dialog id="log" aria-labelledby="log-title">

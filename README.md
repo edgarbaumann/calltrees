@@ -6,7 +6,7 @@ Say where you are in Vienna. The real street tree next to you answers from the c
 
 Built at the Grok Build Hackathon Vienna, 18 Dec 2026.
 
-Demo video (2 min): [INSERT YOUTUBE LINK BEFORE 17:00]
+Live web preview: https://calltrees.vercel.app
 
 ## The problem
 
@@ -40,13 +40,12 @@ flowchart LR
 
 ## Works now
 
-- Percept-1 voice and vision agent, English only, through LiveKit.
-- `find_tree` against Vienna's open tree register.
-- `adopt` on the Avalanche Fuji testnet, including an optional company name.
-- Live web map with the current tree and nearby trees coloured by planting year (`web/index.html`).
-- Interactive Vienna tree explorer (`web/explore.html`) across all 23 districts, veteran trees planted before 1900, and live zoom-in register view.
-- "What the agent did" log, adoption certificates, and a beamer view at `?stage=1`.
-- Company Impact proof with a JSON audit download. Testnet play money only.
+- Percept-1 voice and vision agent (German voice calls) through LiveKit (`web/talk.html`).
+- `find_tree` against Vienna's open tree register, plus `find_pothole` (OpenStreetMap rough roads), `lookup`, and `city_page`.
+- `adopt` and `fix_pothole` on the Avalanche Fuji testnet, including optional company sponsorships, accounts, and batch sponsorships.
+- Interactive 3D Vienna map (`web/live.html`, redirected from `web/index.html`) using MapLibre GL JS + OpenFreeMap 3D buildings + a procedural Three.js 3D hero tree, with a 2D/3D toggle, 360° rotation, fullscreen mode, and 230,330+ selectable trees indexed in a Web Worker.
+- Tree-ring cross-section certificates (growth rings scaled to tree age, up to 40 rings), "Top sponsors" leaderboard (testnet play money only), "What the agent did" log, and a projector view at `?stage=1`.
+- Company Impact proof with a downloadable JSON audit record. Testnet play money only.
 
 ## Planned
 
@@ -63,7 +62,7 @@ Honest status: nobody pays yet. The next step is a small pilot with one Vienna c
 
 ## Honest limits
 
-- English only today.
+- German voice calls today (web interface in English).
 - Avalanche Fuji testnet play money. No real funds.
 - The chain proves payment, tree number, and time. It does not prove that the tree is doing well.
 - The register has no health or moisture data. The tree reports the planting year ("has stood here since…") and never claims to be unwell.
@@ -76,7 +75,7 @@ Honest status: nobody pays yet. The next step is a small pilot with one Vienna c
 - **Talk page:** browser camera and microphone through LiveKit (`web/talk.html`).
 - **Tools:** `find_tree` (Nominatim, then the nearest tree) and `adopt` (a small Fuji transfer with a public note).
 - **Server:** FastAPI in `backend/`. It serves the site and `/api/state`.
-- **Stage:** `web/index.html` polls `/api/state` every 2 seconds. On port 5500 it reads `web/sample.json` instead.
+- **Stage:** `web/live.html` (default from `web/index.html`) polls `/api/state` every 2 seconds. On port 5500 it reads `web/sample.json` instead.
 
 ## Built with Grok Build and AI tools
 
@@ -85,8 +84,8 @@ Claude Code built the FastAPI server and the voice-agent skeleton (role A). Grok
 ## Team
 
 - Nils (`@nilsvonchossy-arch`) – backend and agent
-- Lukas (GitHub handle not confirmed yet) – voice and stage script
-- Dean (`@Petertt1`) – web stage, pitch, and video
+- Lukas – voice and stage script
+- Dean (`@Petertt1`) – web stage, 3D map, pitch, and video
 - Edgar (`@edgarbaumann`) – crypto and submission
 
 ## Run it
@@ -103,4 +102,4 @@ Open `http://localhost:5500`. Beamer: `http://localhost:5500/?stage=1`.
 
 ## Data and licences
 
-Data: City of Vienna – data.wien.gv.at (CC BY 4.0). Map tiles and address search: © OpenStreetMap contributors (Nominatim). Map library: Leaflet 1.9.4.
+Data: City of Vienna – data.wien.gv.at (CC BY 4.0). Map tiles, 3D buildings, and address search: OpenFreeMap & © OpenStreetMap contributors (Nominatim). 3D map & rendering libraries: MapLibre GL JS 5.5.0 and Three.js 0.169.0.
