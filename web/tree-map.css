@@ -20,7 +20,7 @@
 [data-theme=dark] #tree-results small, [data-theme=dark] #chosen-street { color: var(--muted) }
 [data-theme=dark] #follow-live { background: #242826; color: var(--ink) }
 [data-theme=dark] #follow-live:hover { background: #303532 }
-#tree-finder { display: flex; flex-direction: column; top: 13px; left: 13px; width: min(358px, calc(100% - 88px)); max-height: calc(100% - 36px); overflow: hidden; z-index: 3 }
+#tree-finder { display: flex; flex-direction: column; top: 13px; left: 13px; width: min(358px, calc(100% - 88px)); max-height: calc(100% - 36px); overflow: hidden; z-index: 9 }
 .search-bar { display: flex; align-items: center; gap: 8px; padding: 0 5px 0 12px; min-height: 47px; border-bottom: 1px solid #dfdfd3 }
 #tree-query { background: transparent; color: #173c2b; min-width: 0; width: 100%; font-size: 16px; border: none; padding: 8px 0; outline: none; color-scheme: light }
 .search-bar:focus-within { box-shadow: inset 0 -2px #37724e }
@@ -30,21 +30,21 @@
 #tree-results button { display: block; width: 100%; padding: 9px 10px; text-align: left; border-radius: 9px; font-weight: 650; color: #163626 }
 #tree-results button:hover, #tree-results button:focus-visible, #close-finder:hover { background: #e7f1e4 }
 #tree-results small, #chosen-street { display: block; font-size: 12px; color: #4a6556; font-weight: 480 }
-#selection { bottom: 20px; left: 14px; padding: 10px 11px 10px 15px; max-width: calc(100% - 88px); display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.35 }
-#selection > div { min-width: 0 }
-#call-selection { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 650; border-radius: 8px; padding: 10px 13px; text-decoration: none }
+#selection { bottom: 20px; left: 14px; z-index: 8; padding: 10px 12px 10px 15px; max-width: calc(100% - 88px); display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.35 }
+#selection > div { min-width: 0; flex: 1 1 auto }
+#call-selection { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 650; border-radius: 8px; padding: 10px 13px; text-decoration: none; white-space: nowrap; cursor: pointer }
 #call-selection:hover { background: var(--accent-hover) }
 [data-theme=dark] #call-selection { background: var(--accent); color: var(--accent-ink) }
 [data-theme=dark] #call-selection:hover { background: var(--accent-hover) }
-#call-selection .icon { width: 15px; height: 15px }
+#call-selection .icon { width: 15px; height: 15px; flex: none }
 .map-stage { container-type: inline-size }
 @container (max-width: 610px) {
-  #selection { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: min(335px, 100%) }
+  #selection { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: min(335px, calc(100% - 82px)) }
   #selection > div { grid-column: 1 / -1 }
-  #call-selection, #follow-live { min-height: 38px; padding: 8px 5px }
+  #call-selection, #follow-live { min-height: 38px; padding: 8px 11px }
 }
 #selection strong, #selection small { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
-#follow-live { flex: none; font-size: 13px; font-weight: 650; background: #e7f1e4; border-radius: 8px; padding: 8px 11px; color: #194b35 }
+#follow-live { flex: none; font-size: 13px; font-weight: 650; background: #e7f1e4; border: 0; border-radius: 8px; padding: 10px 12px; color: #194b35; white-space: nowrap; cursor: pointer }
 #follow-live:hover { background: #d3e6cf }
 #tree-message { bottom: 20px; left: 14px; max-width: calc(100% - 90px); padding: 8px 12px; font-size: 13px; font-weight: 600 }
 .stage :is(.tree-tools,#selection), .unavailable :is(.tree-tools,#tree-message,#tree-finder,#selection), .map-stage:has(#selection:not([hidden])) #legend, .map-stage:has(#tree-finder:not([hidden])) #selection { display: none }

@@ -128,7 +128,7 @@ function syncCallLinks() {
     link.setAttribute("href", "talk.html" + target.search + target.hash);
   });
   document.querySelectorAll("[data-call-label]").forEach(node => { node.textContent = label; });
-  document.querySelector(".voice").setAttribute("aria-label", label);
+  document.querySelector(".voice")?.setAttribute("aria-label", label);
 }
 
 function setDark(dark) {
@@ -158,8 +158,10 @@ function status(online) {
   $("status-text").textContent = online ? (sample ? "Sample" : "Live") : "Retrying";
   if (stage) {
     const badge = document.querySelector(".stage-status");
-    badge.hidden = false;
-    badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
+    }
   }
   $("updated").textContent = online
     ? (sample ? "Sample data" : "Updated") + " · " + new Date().toLocaleTimeString("en-GB")

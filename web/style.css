@@ -834,7 +834,7 @@ dialog p { margin-block: 10px }
   .batch-footer-grid { grid-template-columns: 1fr }
 }
 
-.profile-actions { display: flex; flex-wrap: wrap; gap: 8px }
-button.profile-call { border: 0; font: inherit; cursor: pointer }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+button.profile-call { border: 1px solid var(--line); font-family: var(--sans); font-size: 13px; font-weight: 650; line-height: 1.2; cursor: pointer }
 button.profile-call:disabled { opacity: .45; cursor: default }
 .road-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px }
