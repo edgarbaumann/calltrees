@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -53,11 +54,17 @@ async def find_tree(address: str) -> dict:
     visitor says where they are. Then speak AS this tree.
 
     Args:
-        address: Street and house number in Vienna, for example "Argentinierstraße 20".
+        address: Where the visitor is. Pass street and house number in German spelling as used
+            in Vienna, e.g. "Argentinierstraße 20". If only a street is named, pass the street.
+            If they name a landmark, pass it as said, e.g. "Vienna State Opera".
     """
+    t0 = time.monotonic()
     try:
-        return await asyncio.wait_for(_post("/api/find_tree", {"address": address}), TOOL_LIMIT_S)
+        tree = await asyncio.wait_for(_post("/api/find_tree", {"address": address}), TOOL_LIMIT_S)
+        print(f"tool find_tree {address!r}: {time.monotonic() - t0:.1f} s, tree {tree.get('tree_id')}, demo={tree.get('demo')}", flush=True)
+        return tree
     except Exception as exc:
+        print(f"tool find_tree {address!r}: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
         raise ToolError(f"Tree lookup failed ({type(exc).__name__}). Ask the visitor to repeat the street.") from exc
 
 
@@ -74,9 +81,13 @@ async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None =
         company: Optional. Company name, only if the visitor adopts on behalf of a company.
     """
     payload = {"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company}
+    t0 = time.monotonic()
     try:
-        return await asyncio.wait_for(_post("/api/adopt", payload), TOOL_LIMIT_S)
+        result = await asyncio.wait_for(_post("/api/adopt", payload), TOOL_LIMIT_S)
+        print(f"tool adopt tree {tree_id}: {time.monotonic() - t0:.1f} s, ok={result.get('ok')}, pending={result.get('pending', False)}", flush=True)
+        return result
     except Exception as exc:
+        print(f"tool adopt tree {tree_id}: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
         raise ToolError(f"Adoption failed ({type(exc).__name__}). Amount must be 1 to 50 euros.") from exc
 
 

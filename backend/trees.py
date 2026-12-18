@@ -8,8 +8,12 @@ If anything fails or is slow, a fixed demo tree is returned with "demo": true.
 from __future__ import annotations
 
 import asyncio
+import json
 import math
+import re
+import time
 from datetime import date
+from pathlib import Path
 
 import httpx
 
@@ -19,6 +23,9 @@ HEADERS = {"User-Agent": "call-a-tree-hackathon/0.1 (Grok Build Hackathon Vienna
 TIMEOUT_S = 4.0  # per request
 TOTAL_TIMEOUT_S = 4.5  # whole lookup; the agent should answer in under 5 s
 SOURCE = "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"
+ROOT = Path(__file__).resolve().parent.parent
+KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"  # role B's street names (read only)
+STAGE_TREES_FILE = Path(__file__).resolve().parent / "stage_trees.json"  # made by make_stage_trees.py
 
 # Real tree from the register (Argentinierstraße, 1040 Wien), used as fallback.
 DEMO_TREE = {
@@ -38,6 +45,95 @@ DEMO_TREE = {
     "demo": True,
     "source": SOURCE,
 }
+
+
+# --- Address clean-up: Percept-1 often hears Vienna addresses in English ---------------------
+
+_UNITS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 10 * i for i, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if w != "_"}
+
+
+def _numbers_to_digits(text: str) -> str:
+    """'Argentinierstrasse twenty one' -> 'Argentinierstrasse 21'."""
+    out, run = [], []
+
+    def flush() -> None:
+        if not run:
+            return
+        total = 0
+        for w in run:
+            if w == "hundred":
+                total = (total or 1) * 100
+            elif w in _TENS or w in _UNITS:
+                total += _TENS.get(w, _UNITS.get(w, 0))
+        out.append(str(total))
+        run.clear()
+
+    for token in text.split():
+        w = token.lower().strip(",.")
+        if w in _UNITS or w in _TENS or w == "hundred" or (w == "and" and run):
+            if w != "and":
+                run.append(w)
+        else:
+            flush()
+            out.append(token)
+    flush()
+    return " ".join(out)
+
+
+def _compact(text: str) -> str:
+    return re.sub(r"[\s\-.]", "", text.lower()).replace("ß", "ss")
+
+
+def _keyterms() -> list[str]:
+    try:
+        lines = KEYTERMS_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [t.strip() for t in lines if t.strip() and not t.startswith("#")]
+
+
+def normalize_address(address: str) -> str:
+    """Make an English-sounding Vienna address searchable, e.g.
+    'Argentinier street twenty' -> 'Argentinierstraße 20', 'Mariahilfer strasse 1' -> 'Mariahilfer Straße 1'."""
+    s = _numbers_to_digits(address.strip())
+    s = re.sub(r"strasse\b", "straße", s, flags=re.I)
+    s = re.sub(r"str\.(?=\s|\d|$)", "straße", s, flags=re.I)
+    s = re.sub(r"\s*\bstreet\b", "straße", s, flags=re.I)
+    m = re.match(r"^(?P<street>[^\d,]+?)\s*(?P<rest>(\d.*)?(,.*)?)$", s)
+    if m:
+        street, rest = m.group("street").strip(), m.group("rest").strip()
+        for term in _keyterms():
+            if _compact(term) == _compact(street):
+                street = term
+                break
+        s = f"{street} {rest}".strip()
+    return s
+
+
+def stage_key(address: str) -> str:
+    """Key for stage_trees.json: street or place without house number, lower case, ß = ss."""
+    s = normalize_address(address).lower()
+    s = re.sub(r",?\s*\b(wien|vienna|austria|österreich)\b", "", s)
+    s = re.sub(r"\b1\d{3}\b", "", s)  # postcode
+    s = re.sub(r"^(i'?m at|i am at|at)\s+", "", s.strip())
+    s = re.sub(r"^the\s+", "", s)
+    s = re.sub(r"\s+\d+\w*.*$", "", s)  # house number and the rest
+    s = s.replace("ß", "ss")
+    return re.sub(r"[^\w\s]", "", s).strip()
+
+
+def _stage_tree(address: str | None) -> dict | None:
+    if not address or not STAGE_TREES_FILE.exists():
+        return None
+    try:
+        table = json.loads(STAGE_TREES_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    tree = table.get(stage_key(address))
+    return dict(tree) if isinstance(tree, dict) else None
 
 
 def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
@@ -115,9 +211,15 @@ async def _lookup(address: str | None, lat: float | None, lon: float | None) -> 
         if lat is None or lon is None:
             if not address:
                 raise ValueError("no address and no coordinates")
-            point = await geocode(client, address)
+            searched = normalize_address(address)
+            point = await geocode(client, searched)
+            if point is None and re.search(r"\d", searched):
+                await asyncio.sleep(1)  # Nominatim: at most one request per second
+                searched = re.sub(r"\s*\d+\w*", "", searched).strip(" ,")
+                point = await geocode(client, searched)
+            print(f"find_tree: heard {address!r} -> searched {searched!r} -> hit {'yes' if point else 'no'}")
             if point is None:
-                raise LookupError(f"address not found: {address}")
+                raise LookupError(f"address not found: {searched}")
             lat, lon = point
         for radius in (150, 500):
             tree = await nearest_tree(client, lat, lon, radius)
@@ -128,11 +230,20 @@ async def _lookup(address: str | None, lat: float | None, lon: float | None) -> 
 
 
 async def find_tree(address: str | None = None, lat: float | None = None, lon: float | None = None) -> dict:
-    """Return the nearest real tree, or the demo tree if anything goes wrong or takes too long."""
+    """Return the nearest real tree. If anything goes wrong or takes too long: the pre-checked
+    tree for that street from stage_trees.json, otherwise the demo tree ("demo": true)."""
+    t0 = time.monotonic()
     try:
-        return await asyncio.wait_for(_lookup(address, lat, lon), timeout=TOTAL_TIMEOUT_S)
-    except Exception as exc:  # network, timeout, no hit: fall back to demo tree
-        print(f"find_tree fallback to demo tree: {exc!r}")
+        tree = await asyncio.wait_for(_lookup(address, lat, lon), timeout=TOTAL_TIMEOUT_S)
+        print(f"find_tree: {time.monotonic() - t0:.1f} s, tree {tree.get('tree_id')}, {tree.get('distance_m')} m")
+        return tree
+    except Exception as exc:  # network, timeout, no hit
+        stage = _stage_tree(address)
+        if stage:
+            print(f"find_tree: {type(exc).__name__} after {time.monotonic() - t0:.1f} s -> stage tree {stage.get('tree_id')}")
+            stage["address"] = address
+            return stage
+        print(f"find_tree: {type(exc).__name__} after {time.monotonic() - t0:.1f} s -> demo tree")
         fallback = dict(DEMO_TREE)
         fallback["address"] = address or DEMO_TREE["address"]
         return fallback
