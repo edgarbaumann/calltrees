@@ -23,6 +23,7 @@
       "species": "Fraxinus ornus 'Obelisk' (Säulenblumenesche)",
       "street": "Argentinierstraße",
       "sponsor": "Anna",
+      "company": null,
       "amount": 5,
       "tx_url": "https://testnet.snowtrace.io/tx/0x0000000000000000000000000000000000000000000000000000000000000000",
       "time": "14:05"
@@ -33,9 +34,21 @@
       "species": "Fraxinus ornus 'Obelisk' (Säulenblumenesche)",
       "street": "Argentinierstraße",
       "sponsor": "Ben",
+      "company": null,
       "amount": 10,
       "tx_url": null,
       "time": "14:12"
+    },
+    {
+      "certificate_id": 3,
+      "tree_id": 303658,
+      "species": "Ginkgo biloba 'Autumn Gold' (Fächerblattbaum)",
+      "street": "Südportalstraße",
+      "sponsor": "Maria",
+      "company": "Acme GmbH",
+      "amount": 50,
+      "tx_url": "https://testnet.snowtrace.io/tx/0x1111111111111111111111111111111111111111111111111111111111111111",
+      "time": "14:20"
     }
   ]
 }

@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime
+import os
+import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -20,6 +23,7 @@ from pydantic import BaseModel
 from backend import trees
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
 ADOPTIONS_FILE = Path(__file__).resolve().parent / "adoptions.json"  # gitignored
 CRYPTO_TIMEOUT_S = 25
 
@@ -47,6 +51,7 @@ class AdoptIn(BaseModel):
     tree_id: int
     amount: float = 5
     sponsor: str = "Anonymous"
+    company: str | None = None  # optional: company sponsorship (Soll), shown as impact proof
 
 
 @app.get("/api/health")
@@ -66,12 +71,13 @@ async def adopt(body: AdoptIn) -> dict:
     """Record an adoption and send it to the Fuji testnet via crypto/adoption.py.
     If the crypto part is missing or fails, the adoption is stored as pending."""
     certificate_id = len(STATE["adoptions"]) + 1
+    sponsor_label = f"{body.sponsor} ({body.company})" if body.company else body.sponsor
     tx_url = None
     try:
         from crypto.adoption import send_adoption  # built by the crypto person (B or D)
 
         tx_url = await asyncio.wait_for(
-            asyncio.to_thread(send_adoption, body.tree_id, body.amount, body.sponsor),
+            asyncio.to_thread(send_adoption, body.tree_id, body.amount, sponsor_label),
             timeout=CRYPTO_TIMEOUT_S,
         )
     except Exception as exc:  # module missing, no test funds, timeout ...
@@ -84,6 +90,7 @@ async def adopt(body: AdoptIn) -> dict:
         "species": tree.get("species"),
         "street": tree.get("street"),
         "sponsor": body.sponsor,
+        "company": body.company,
         "amount": body.amount,
         "tx_url": tx_url,
         "time": datetime.now().strftime("%H:%M"),
@@ -102,6 +109,27 @@ async def adopt(body: AdoptIn) -> dict:
 @app.get("/api/state")
 def state() -> dict:
     return STATE
+
+
+@app.get("/api/token")
+def token() -> dict:
+    """LiveKit access for web/talk.html: a fresh room per visit; the agent joins automatically
+    (agent_name is empty in backend/agent.py). Needs LIVEKIT_* in .env."""
+    url, key, secret = (os.getenv(n) for n in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"))
+    if not (url and key and secret):
+        raise HTTPException(503, "LiveKit is not configured on this laptop (.env)")
+    from livekit import api  # imported here so the server also starts without livekit-api
+
+    room = f"tree-{uuid.uuid4().hex[:8]}"
+    jwt = (
+        api.AccessToken(key, secret)
+        .with_identity(f"visitor-{uuid.uuid4().hex[:6]}")
+        .with_name("Visitor")
+        .with_grants(api.VideoGrants(room_join=True, room=room, can_publish=True, can_subscribe=True))
+        .with_ttl(timedelta(hours=1))
+        .to_jwt()
+    )
+    return {"server_url": url, "participant_token": jwt, "room": room}
 
 
 # The server also serves the web page (T-8: one app). Must stay the last line.

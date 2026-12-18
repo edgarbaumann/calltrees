@@ -62,7 +62,7 @@ async def find_tree(address: str) -> dict:
 
 
 @function_tool
-async def adopt(tree_id: int, amount: float, sponsor: str) -> dict:
+async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
     """Adopt the current tree: records a sponsorship on the Avalanche Fuji testnet (play money)
     and creates a certificate on the web page. Only call after the visitor clearly says they
     want to adopt and has told you their first name and an amount between 1 and 50 euros.
@@ -71,12 +71,13 @@ async def adopt(tree_id: int, amount: float, sponsor: str) -> dict:
         tree_id: The tree_id returned by find_tree.
         amount: Amount in euros (play money), between 1 and 50.
         sponsor: First name of the visitor.
+        company: Optional. Company name, only if the visitor adopts on behalf of a company.
     """
     try:
         async with httpx.AsyncClient(timeout=40) as client:
             resp = await client.post(
                 f"{SERVER_URL}/api/adopt",
-                json={"tree_id": tree_id, "amount": amount, "sponsor": sponsor},
+                json={"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company},
             )
             resp.raise_for_status()
             return resp.json()

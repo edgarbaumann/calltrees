@@ -20,3 +20,6 @@ backend/adoptions.json
 Thumbs.db
 .idea/
 .vscode/
+
+# Tunnel program (download, not part of the repo)
+cloudflared*

@@ -17,16 +17,19 @@ Erst „Für alle“, dann den eigenen Teil. Wer 15 Minuten festhängt, schreibt
 
 ## A Technik (Nils) – etwa 25 Minuten
 
-Werkzeuge: Grok Build, Python 3.12, LiveKit Cloud (Konto von Nils), Percept-1-Schlüssel aus der Mail.
+Werkzeuge: Grok Build, Ubuntu (WSL) mit Python, LiveKit Cloud (Konto von Nils, Gratis-Stufe „Build“, ohne Kreditkarte), Percept-1-Schlüssel aus der Mail.
 
-1. Umgebung: `python -m venv .venv`, dann Windows `.venv\Scripts\activate` (Mac `source .venv/bin/activate`), dann `pip install -r requirements.txt` (3–5 min).
-2. `.env` anlegen: `.env.example` kopieren und als `.env` speichern. Werte selbst eintragen: `MAZED_API_KEY` aus der Mail, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` aus dem LiveKit-Projekt (Settings → Keys), später `FUJI_*` von der Krypto-Person persönlich.
-3. Server starten: `python -m uvicorn backend.main:app --reload --port 8000`
-4. Prüfbefehl in einem zweiten Terminal: `python backend/check.py` → am Ende `ALL OK`.
-5. Agent starten in einem dritten Terminal: `python backend/agent.py dev`
-6. Im LiveKit-Test-Frontend (Agents Playground oder Sandbox-Link) verbinden, Mikrofon und Kamera an, „I'm at Argentinierstraße 20“ sagen.
+**Wichtig auf Nils' Laptop:** Windows blockiert dort zwei Programmteile von Percept-1 (`av`) und web3 (`bitarray`) („Anwendungssteuerungsrichtlinie“). Darum laufen Server und Agent in **Ubuntu (WSL)**. Die Umgebung liegt schon unter `~/.venvs/call-a-tree`.
 
-**Fertig, wenn:** `check.py` `ALL OK` zeigt und der Baum im Browser auf einen Satz antwortet. Dann im Gruppenchat `BAUM-LINK: <Adresse>` für B posten.
+1. LiveKit-Konto und Projekt anlegen (nur Nils, 5 min): https://cloud.livekit.io → Sign up (mit GitHub) → Projekt `call-a-tree` → Settings → Keys.
+2. `.env` im Repo-Hauptordner: `.env.example` kopieren, als `.env` speichern, Werte selbst eintragen: `MAZED_API_KEY` (Mail), `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (LiveKit). `FUJI_*` stehen schon drin (Test-Wallet).
+3. Ubuntu-Terminal 1: `cd /mnt/c/dev/projekte/call-a-tree && source ~/.venvs/call-a-tree/bin/activate && python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000`
+4. Ubuntu-Terminal 2 (gleicher Ordner, gleiche Umgebung): `python backend/check.py` → am Ende `ALL OK`.
+5. Ubuntu-Terminal 3: `python backend/agent.py dev`
+6. Test: im Browser http://localhost:8000/talk.html → „Start talking“ → „I'm at Argentinierstraße 20“. Alternativ: Agent Console in LiveKit Cloud (Projekt → Agents → Console; braucht Nils' Login).
+7. Für alle anderen Geräte (Kamera braucht https): Tunnel ohne Konto mit `cloudflared tunnel --url http://localhost:8000` → Adresse im Gruppenchat als `BAUM-LINK: https://…/talk.html`.
+
+**Fertig, wenn:** `check.py` `ALL OK` zeigt und der Baum auf `talk.html` antwortet. Dann `BAUM-LINK:` posten.
 
 ## B Stimme – etwa 10 Minuten (bei 3 Personen 20, wegen Krypto)
 
@@ -59,6 +62,8 @@ Werkzeuge: Grok Build, Python 3.10 oder neuer, Test-Wallet im Avalanche-Testnetz
 2. Umgebung: `python -m venv .venv`, aktivieren (siehe A), `pip install web3 python-dotenv`.
 3. `.env` anlegen mit nur zwei Zeilen: `FUJI_RPC_URL` und `FUJI_PRIVATE_KEY` (Wert von Nils persönlich, nie im Chat).
 4. `crypto/README.md` lesen. Dort steht, was `send_adoption` bekommt und zurückgibt.
+
+**Achtung Windows:** Meldet Python „Eine Anwendungssteuerungsrichtlinie hat diese Datei blockiert“, sofort `blockiert:` melden. Dann testet D über Ubuntu (WSL) oder am Laptop von A.
 
 **Prüfbefehl:** `python crypto/adoption.py` gibt einen Link aus, der im Explorer eine Transaktion zeigt.
 **Fertig, wenn:** Umgebung steht und `.env` die zwei Werte hat (oder Nils gesagt hat, dass das Wallet noch fehlt).

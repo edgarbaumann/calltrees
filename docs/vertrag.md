@@ -11,9 +11,11 @@ Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/
 | Name | Wer baut | Bekommt | Gibt zurück |
 |---|---|---|---|
 | Werkzeug `find_tree` im Agenten → `POST /api/find_tree` | A | `{"address": "Argentinierstraße 20, Wien"}` (oder `{"lat": 48.196, "lon": 16.372}`) | Baum, siehe unten. Ohne Treffer oder bei Fehler: Demo-Baum mit `"demo": true`. Antwort in unter 5 s. |
-| Werkzeug `adopt` im Agenten → `POST /api/adopt` | A | `{"tree_id": 395521, "amount": 5, "sponsor": "Anna"}` | Erfolg: `{"ok": true, "tx_url": "https://testnet.snowtrace.io/tx/0x…", "certificate_id": 1}` · Krypto scheitert: `{"ok": false, "pending": true, "certificate_id": 1}` |
+| Werkzeug `adopt` im Agenten → `POST /api/adopt` | A | `{"tree_id": 395521, "amount": 5, "sponsor": "Anna"}`, optional `"company": "Acme GmbH"` (Soll: Firmen-Patenschaft) | Erfolg: `{"ok": true, "tx_url": "https://testnet.snowtrace.io/tx/0x…", "certificate_id": 1}` · Krypto scheitert: `{"ok": false, "pending": true, "certificate_id": 1}` |
 | Krypto-Funktion `send_adoption(tree_id, amount, sponsor)` in `crypto/adoption.py` | B (3 Pers.) oder D (4 Pers.) | `tree_id: int`, `amount: float`, `sponsor: str` | Explorer-Link als Text. Fehler = Exception. Fertig in unter 20 s. |
 | `GET /api/state` | A | – | `{"current_tree": {Baum}, "adoptions": [{Urkunde}, …]}` |
+| `GET /api/token` | A | – | `{"server_url": "wss://…", "participant_token": "…", "room": "tree-1a2b3c4d"}`. Zugang zu einem neuen LiveKit-Raum für `web/talk.html`; der Agent tritt von selbst bei. Ohne LiveKit-Werte in `.env`: Fehler 503. |
+| `web/talk.html` | A (Logik), C (Aussehen) | – | Sprech-Seite: Kamera (zuerst Rückkamera) und Mikrofon an, Baum antworten hören. Braucht https oder localhost. |
 | `agent/instructions.md` | B | – | Text, den der Agent beim Start lädt. Änderung wirkt nach Neustart des Agenten. |
 | `agent/keyterms.txt` | B | – | Wörter (Straßennamen), die Percept-1 besser erkennen soll, eine je Zeile. |
 
@@ -53,11 +55,14 @@ Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/
   "species": "Hibiscus syriacus 'Blue Bird' (Garteneibisch)",
   "street": "Argentinierstraße",
   "sponsor": "Anna",
+  "company": null,
   "amount": 5,
   "tx_url": "https://testnet.snowtrace.io/tx/0x…",
   "time": "14:05"
 }
 ```
+
+`company` ist `null` bei Privatpersonen. Bei Firmen-Patenschaft steht der Firmenname drin; der Server schreibt ihn auch in den Vermerk der Transaktion (`sponsor` wird zu „Anna (Acme GmbH)“). Die Seite fasst je Firma zusammen („Impact proof“: Anzahl Bäume, Summe, Links). Nie als CO₂-Ausgleich oder „klimaneutral“ bezeichnen (EU-Richtlinie 2024/825), sondern konkret: „finanziert die Pflege von N Straßenbäumen, Nachweis je Baum auf der Blockchain“.
 
 `tx_url` ist `null`, solange die Überweisung aussteht („pending“). Beispiel mit beiden Fällen: `web/sample.json`.
 
