@@ -626,7 +626,8 @@ dialog p { margin-block: 10px }
 .video-head { margin-bottom: 14px }
 .video-head h2 { font-size: 30px; margin: 6px 0 0 }
 .video-stage { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0c1b1c }
-#video-embed { width: 100%; height: 100%; border: 0; display: block }
+#video-embed, #video-player { width: 100%; height: 100%; border: 0; display: block; background: #0c1b1c }
+#video-player { object-fit: contain }
 .reel { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 20px 24px; color: #f2ede0 }
 .reel-bg { position: absolute; inset: 0; z-index: 0; background: url(assets/vienna.webp) center / cover no-repeat; filter: brightness(.38) }
 .reel::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, #0c1b1c66 0%, #0c1b1ce8 100%) }
@@ -875,6 +876,11 @@ button.profile-call:disabled { opacity: .45; cursor: default }
 .checkbox-row input { width: 18px !important; height: 18px; accent-color: var(--green); flex-shrink: 0 }
 .form-notice { padding: 11px 14px; border-radius: 12px; background: var(--tint); color: var(--green); font-size: 14px; font-weight: 650; margin-bottom: 12px }
 .billing-summary { padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-size: 14px; color: var(--ink); font-weight: 600 }
+.card-fields { display: grid; gap: 14px }
+.card-input-wrap { position: relative; display: flex; align-items: center }
+.card-input-wrap input { padding-right: 92px; font-variant-numeric: tabular-nums; letter-spacing: .04em }
+.card-brand-badge { position: absolute; right: 10px; padding: 3px 9px; border-radius: 99px; background: var(--tint); color: var(--green); font-size: 11.5px; font-weight: 760; letter-spacing: .04em; pointer-events: none }
+#bill-iban { font-variant-numeric: tabular-nums; letter-spacing: .04em; text-transform: uppercase }
 .checkout-payment { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-size: 13.5px; color: var(--ink) }
 .checkout-payment span { color: var(--muted) }
 .checkout-payment strong { color: var(--ink); font-weight: 650 }

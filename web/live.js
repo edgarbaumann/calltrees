@@ -60,7 +60,7 @@ const REEL_SCENES = [
   },
   {
     badge: "Scene 3 / 3 · Avalanche Fuji proof",
-    line: "„Danke! Deine Patenschaft über €10 Spielgeld steht jetzt öffentlich in meinen Ringen auf Fuji.“",
+    line: "„Danke! Deine Patenschaft über €10 steht jetzt öffentlich in meinen Ringen auf Avalanche Fuji.“",
     sub: "Every adoption writes a public Avalanche Fuji testnet certificate with a clickable Snowtrace link."
   }
 ];
@@ -81,16 +81,36 @@ function showReelScene(idx) {
   });
 }
 function startDemoVideo() {
-  const embed = $("video-embed"), reel = $("demo-reel");
-  const yt = youtubeEmbedUrl(params.get("video") || DEMO_VIDEO_URL);
-  if (yt && embed && reel) { embed.src = yt; embed.hidden = false; reel.hidden = true; return; }
+  const player = $("video-player"), embed = $("video-embed"), reel = $("demo-reel");
+  const raw = params.get("video") || DEMO_VIDEO_URL;
+  const yt = youtubeEmbedUrl(raw);
+  if (yt && embed && reel) {
+    if (player) { player.pause(); player.hidden = true; }
+    if (reel) reel.hidden = true;
+    embed.src = yt;
+    embed.hidden = false;
+    return;
+  }
   if (embed) { embed.hidden = true; embed.src = ""; }
+  if (player) {
+    if (reel) reel.hidden = true;
+    player.hidden = false;
+    player.currentTime = 0;
+    player.play().catch(() => {});
+    return;
+  }
   if (reel) reel.hidden = false;
   showReelScene(0);
   clearInterval(reelTimer);
   reelTimer = setInterval(() => showReelScene(reelIndex + 1), 4500);
 }
-function stopDemoVideo() { clearInterval(reelTimer); reelTimer = null; if ($("video-embed")) $("video-embed").src = ""; }
+function stopDemoVideo() {
+  clearInterval(reelTimer);
+  reelTimer = null;
+  if ($("video-embed")) $("video-embed").src = "";
+  const player = $("video-player");
+  if (player) { player.pause(); }
+}
 document.querySelectorAll("[data-open]").forEach(button => {
   button.onclick = () => {
     const dlg = $(button.dataset.open);
@@ -1418,50 +1438,111 @@ function formatSavedPayment(user) {
   );
 }
 
+function detectCardBrand(digits) {
+  if (/^4/.test(digits)) return "Visa";
+  if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
+  if (/^3[47]/.test(digits)) return "Amex";
+  if (/^6(011|5)/.test(digits)) return "Discover";
+  return "";
+}
+
+function formatCardDigits(raw) {
+  const digits = String(raw || "").replace(/\D/g, "").slice(0, 19);
+  const brand = detectCardBrand(digits);
+  if (brand === "Amex") {
+    const d = digits.slice(0, 15);
+    return [d.slice(0, 4), d.slice(4, 10), d.slice(10, 15)].filter(Boolean).join(" ");
+  }
+  return digits.replace(/(.{4})/g, "$1 ").trim();
+}
+
+function formatExpiry(raw) {
+  const d = String(raw || "").replace(/\D/g, "").slice(0, 4);
+  if (d.length <= 2) return d;
+  return d.slice(0, 2) + "/" + d.slice(2);
+}
+
+function formatIban(raw) {
+  return String(raw || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 34).replace(/(.{4})/g, "$1 ").trim();
+}
+
+function updateCardBrandBadge() {
+  const badge = $("bill-card-brand");
+  const input = $("bill-card-number");
+  if (!badge || !input) return;
+  const brand = detectCardBrand(input.value.replace(/\D/g, ""));
+  badge.textContent = brand;
+  badge.hidden = !brand;
+}
+
+if ($("bill-card-number")) {
+  $("bill-card-number").oninput = e => {
+    e.target.value = formatCardDigits(e.target.value);
+    updateCardBrandBadge();
+  };
+}
+if ($("bill-expiry")) {
+  $("bill-expiry").oninput = e => {
+    e.target.value = formatExpiry(e.target.value);
+  };
+}
+if ($("bill-cvc")) {
+  $("bill-cvc").oninput = e => {
+    e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 4);
+  };
+}
+if ($("bill-iban")) {
+  $("bill-iban").oninput = e => {
+    e.target.value = formatIban(e.target.value);
+  };
+}
+
 function syncBillingFields() {
   const method = $("bill-method")?.value || "card";
   const labelTitle = $("bill-label-title");
   const labelInput = $("bill-label");
   const cardRow = $("bill-card-row");
-  const last4Wrap = $("bill-last4-wrap");
-  const last4Title = $("bill-last4-title");
-  const last4Input = $("bill-last4");
-  const expiryWrap = $("bill-expiry-wrap");
+  const cardInput = $("bill-card-number");
+  const ibanWrap = $("bill-iban-wrap");
+  const ibanInput = $("bill-iban");
   const walletWrap = $("bill-wallet-wrap");
   const hint = $("bill-hint");
+  const hasLast4 = !!currentUser?.payment_last4;
 
   if (method === "wallet") {
     if (labelTitle) labelTitle.textContent = "Wallet label";
     if (labelInput) labelInput.placeholder = "e.g. Corporate Treasury";
     if (cardRow) cardRow.hidden = true;
+    if (ibanWrap) ibanWrap.hidden = true;
     if (walletWrap) walletWrap.hidden = false;
     if (hint) hint.textContent = "Your public Avalanche C-Chain / Fuji address is linked to your sponsorship certificates.";
   } else if (method === "sepa") {
-    if (labelTitle) labelTitle.textContent = "Account holder / Bank label";
+    if (labelTitle) labelTitle.textContent = "Account holder / Bank";
     if (labelInput) labelInput.placeholder = "e.g. Erste Bank · Edgar";
-    if (cardRow) cardRow.hidden = false;
-    if (last4Wrap) last4Wrap.hidden = false;
-    if (last4Title) last4Title.textContent = "IBAN last 4 digits";
-    if (last4Input) last4Input.placeholder = "8910";
-    if (expiryWrap) expiryWrap.hidden = true;
+    if (cardRow) cardRow.hidden = true;
+    if (ibanWrap) ibanWrap.hidden = false;
     if (walletWrap) walletWrap.hidden = true;
-    if (hint) hint.textContent = "Only the last 4 IBAN digits are stored for SEPA reference in your Supabase profile.";
+    if (ibanInput) ibanInput.placeholder = (hasLast4 && currentUser?.payment_method_type === "sepa")
+      ? "Saved IBAN •••• " + currentUser.payment_last4 + " (enter new to replace)"
+      : "AT61 1904 3002 3457 3201";
+    if (hint) hint.textContent = "Your full IBAN stays in your browser and is never transmitted or stored. Only the last 4 characters are saved as reference.";
   } else if (method === "invoice") {
     if (labelTitle) labelTitle.textContent = "Invoice reference / PO";
     if (labelInput) labelInput.placeholder = "e.g. PO-2026-ESG";
     if (cardRow) cardRow.hidden = true;
+    if (ibanWrap) ibanWrap.hidden = true;
     if (walletWrap) walletWrap.hidden = true;
     if (hint) hint.textContent = "Corporate ESG invoices are sent to your billing email with your VAT/UID and Avalanche Fuji proof links.";
   } else {
-    if (labelTitle) labelTitle.textContent = "Cardholder / Card label";
-    if (labelInput) labelInput.placeholder = "e.g. Visa Business · Edgar";
+    if (labelTitle) labelTitle.textContent = "Cardholder name";
+    if (labelInput) labelInput.placeholder = "e.g. Edgar Baumann";
     if (cardRow) cardRow.hidden = false;
-    if (last4Wrap) last4Wrap.hidden = false;
-    if (last4Title) last4Title.textContent = "Card last 4 digits";
-    if (last4Input) last4Input.placeholder = "4242";
-    if (expiryWrap) expiryWrap.hidden = false;
+    if (ibanWrap) ibanWrap.hidden = true;
     if (walletWrap) walletWrap.hidden = true;
-    if (hint) hint.textContent = "Only masked card references (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.";
+    if (cardInput) cardInput.placeholder = (hasLast4 && (currentUser?.payment_method_type || "card") === "card")
+      ? "•••• •••• •••• " + currentUser.payment_last4 + " (enter new to replace)"
+      : "4242 4242 4242 4242";
+    if (hint) hint.textContent = "Full card numbers and CVC codes stay in your browser and are never transmitted or stored. Only card brand, last 4 digits, and expiry are saved.";
   }
 }
 
@@ -1496,11 +1577,14 @@ function populateAccountForms() {
 
   if ($("bill-method")) $("bill-method").value = currentUser.payment_method_type || "card";
   if ($("bill-label")) $("bill-label").value = currentUser.payment_label || "";
-  if ($("bill-last4")) $("bill-last4").value = currentUser.payment_last4 || "";
+  if ($("bill-card-number")) $("bill-card-number").value = "";
+  if ($("bill-cvc")) $("bill-cvc").value = "";
+  if ($("bill-iban")) $("bill-iban").value = "";
   if ($("bill-expiry")) $("bill-expiry").value = currentUser.payment_expiry || "";
   if ($("bill-email")) $("bill-email").value = currentUser.billing_email || currentUser.email || "";
   if ($("bill-wallet")) $("bill-wallet").value = currentUser.wallet_address || "";
   if ($("bill-address")) $("bill-address").value = currentUser.billing_address || "";
+  updateCardBrandBadge();
   syncBillingFields();
 
   const summary = $("billing-summary");
@@ -1569,19 +1653,75 @@ if ($("acct-panel-settings")) {
 if ($("acct-panel-billing")) {
   $("acct-panel-billing").onsubmit = event => {
     event.preventDefault();
+    const errBox = $("acct-error");
+    const notice = $("acct-notice");
+    errBox.hidden = true;
+    notice.hidden = true;
     const method = $("bill-method").value;
+    let label = $("bill-label").value.trim();
+    let last4 = "";
+    let expiry = "";
+
+    if (method === "card") {
+      const cardDigits = ($("bill-card-number")?.value || "").replace(/\D/g, "");
+      const cvc = ($("bill-cvc")?.value || "").replace(/\D/g, "");
+      expiry = ($("bill-expiry")?.value || "").trim();
+      if (cardDigits) {
+        const brand = detectCardBrand(cardDigits);
+        const minLen = brand === "Amex" ? 15 : 13;
+        if (cardDigits.length < minLen || cardDigits.length > 19) {
+          errBox.textContent = "Please enter a valid card number (13–19 digits).";
+          errBox.hidden = false;
+          return;
+        }
+        last4 = cardDigits.slice(-4);
+        if (brand && !label.toLowerCase().includes(brand.toLowerCase())) {
+          label = label ? brand + " · " + label : brand;
+        }
+      } else if ((currentUser?.payment_method_type || "card") === "card" && currentUser?.payment_last4) {
+        last4 = currentUser.payment_last4;
+      }
+      if (cvc && (cvc.length < 3 || cvc.length > 4)) {
+        errBox.textContent = "Security code (CVC) must be 3 or 4 digits.";
+        errBox.hidden = false;
+        return;
+      }
+      if (expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) {
+        errBox.textContent = "Expiry must be in MM/YY format (e.g. 09/28).";
+        errBox.hidden = false;
+        return;
+      }
+      // Always wipe sensitive inputs immediately; never transmit PAN or CVC.
+      if ($("bill-card-number")) $("bill-card-number").value = "";
+      if ($("bill-cvc")) $("bill-cvc").value = "";
+      updateCardBrandBadge();
+    } else if (method === "sepa") {
+      const ibanClean = ($("bill-iban")?.value || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      if (ibanClean) {
+        if (ibanClean.length < 15 || ibanClean.length > 34) {
+          errBox.textContent = "Please enter a valid IBAN (15–34 characters).";
+          errBox.hidden = false;
+          return;
+        }
+        last4 = ibanClean.slice(-4);
+      } else if (currentUser?.payment_method_type === "sepa" && currentUser?.payment_last4) {
+        last4 = currentUser.payment_last4;
+      }
+      if ($("bill-iban")) $("bill-iban").value = "";
+    }
+
     saveAccountPatch(
       {
         payment_method_type: method,
-        payment_label: $("bill-label").value.trim(),
-        payment_last4: (method === "card" || method === "sepa") ? $("bill-last4").value.trim() : "",
-        payment_expiry: method === "card" ? $("bill-expiry").value.trim() : "",
+        payment_label: label,
+        payment_last4: last4,
+        payment_expiry: expiry,
         billing_email: $("bill-email").value.trim(),
         wallet_address: method === "wallet" ? $("bill-wallet").value.trim() : "",
         billing_address: $("bill-address").value.trim()
       },
       event.currentTarget.querySelector('button[type="submit"]'),
-      "Payment & billing details saved."
+      "Payment & billing details saved (masked reference only)."
     );
   };
 }

@@ -57,7 +57,7 @@
           <blockquote class="herbar-quote">“Hallo! Ich bin die Säulenblumenesche in der Argentinierstraße — seit 2018 stehe ich hier.”</blockquote>
           <div class="herbar-actions">
             <a class="primary herbar-cta" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
-            <button type="button" class="herbar-link" data-open="demo-video"><svg class="icon"><use href="assets/icons.svg#play"/></svg>Watch 30s demo</button>
+            <button type="button" class="herbar-link" data-open="demo-video"><svg class="icon"><use href="assets/icons.svg#play"/></svg>Watch demo video</button>
             <button type="button" class="herbar-link herbar-link-quiet" data-open="how">How it works</button>
           </div>
         </div>
@@ -441,20 +441,33 @@
             </select>
           </label>
           <label>
-            <span id="bill-label-title">Cardholder / Card label</span>
-            <input id="bill-label" type="text" maxlength="60" placeholder="e.g. Visa Business · Edgar">
+            <span id="bill-label-title">Cardholder name</span>
+            <input id="bill-label" type="text" maxlength="60" placeholder="e.g. Edgar Baumann">
           </label>
         </div>
-        <div id="bill-card-row" class="batch-footer-grid">
-          <label id="bill-last4-wrap">
-            <span id="bill-last4-title">Card last 4 digits</span>
-            <input id="bill-last4" type="text" maxlength="4" inputmode="numeric" placeholder="4242">
+        <div id="bill-card-row" class="card-fields">
+          <label>
+            <span>Card number</span>
+            <div class="card-input-wrap">
+              <input id="bill-card-number" type="text" maxlength="23" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242">
+              <span id="bill-card-brand" class="card-brand-badge" hidden></span>
+            </div>
           </label>
-          <label id="bill-expiry-wrap">
-            <span>Expiry (MM/YY)</span>
-            <input id="bill-expiry" type="text" maxlength="7" placeholder="09/28">
-          </label>
+          <div class="batch-footer-grid">
+            <label>
+              <span>Expiry (MM/YY)</span>
+              <input id="bill-expiry" type="text" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="09/28">
+            </label>
+            <label>
+              <span>Security code (CVC)</span>
+              <input id="bill-cvc" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="123">
+            </label>
+          </div>
         </div>
+        <label id="bill-iban-wrap" hidden>
+          <span>IBAN</span>
+          <input id="bill-iban" type="text" maxlength="42" autocomplete="off" placeholder="AT61 1904 3002 3457 3201">
+        </label>
         <label id="bill-wallet-wrap" hidden>
           <span>Avalanche Wallet (0x…)</span>
           <input id="bill-wallet" type="text" maxlength="42" placeholder="0x...">
@@ -469,7 +482,7 @@
             <input id="bill-address" type="text" maxlength="200" placeholder="Argentinierstraße 20, 1040 Wien">
           </label>
         </div>
-        <p id="bill-hint" class="hint">Only masked card references (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.</p>
+        <p id="bill-hint" class="hint">Full card numbers and CVC codes stay in your browser and are never transmitted or stored. Only card brand, last 4 digits, and expiry are saved.</p>
         <button type="submit" class="primary full">Save payment &amp; billing details</button>
       </form>
     </div>
@@ -578,8 +591,9 @@
         <h2 id="video-title">How Vienna’s trees talk</h2>
       </div>
       <div class="video-stage" id="video-stage">
+        <video id="video-player" src="trailer.mp4" controls playsinline preload="metadata" poster="assets/vienna.webp" aria-label="Call a Tree demo video"></video>
         <iframe id="video-embed" hidden title="Call a Tree demo video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-        <div class="reel" id="demo-reel" aria-live="polite">
+        <div class="reel" id="demo-reel" hidden aria-live="polite">
           <div class="reel-bg"></div>
           <div class="reel-badge" id="reel-step">Scene 1 / 3 · Voice call in German</div>
           <div class="reel-quote">
