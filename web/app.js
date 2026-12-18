@@ -41,6 +41,9 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
   var tileLayer = null;
   var treeMarker = null;
   var treePulse = null;
+  var selectedMarker = null;
+  var selectedTree = null;
+  var lastLiveTreeId = null;
   var lastMapId = null;
   var adoptionLayer = null;
   var nearbyLayer = null;
@@ -280,6 +283,62 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     return box;
   }
 
+  function treeFromWfs(p, c) {
+    var st = cleanStreet(p.OBJEKT_STRASSE);
+    return {
+      tree_id: Number(p.BAUM_ID),
+      species: String(p.GATTUNG_ART || ""),
+      planted: Number(p.PFLANZJAHR) || null,
+      height: p.BAUMHOEHE_TXT && !/nicht bekannt/i.test(p.BAUMHOEHE_TXT) ? String(p.BAUMHOEHE_TXT) : "",
+      crown: p.KRONENDURCHMESSER_TXT && !/nicht bekannt/i.test(p.KRONENDURCHMESSER_TXT) ? String(p.KRONENDURCHMESSER_TXT) : "",
+      trunk_cm: Number(p.STAMMUMFANG) || null,
+      street: st,
+      district: p.BEZIRK != null ? Number(p.BEZIRK) : null,
+      lat: Number(c[1]),
+      lon: Number(c[0]),
+      distance_m: null,
+      address: st ? st + ", Wien" : "",
+      demo: false,
+      _picked: true
+    };
+  }
+
+  function selectMapTree(tree) {
+    selectedTree = tree;
+    document.body.classList.remove("drawer-closed");
+    drawerBtn.textContent = "Hide panel";
+    drawerBtn.setAttribute("aria-expanded", "true");
+    if (map) {
+      if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+      selectedMarker = L.circleMarker([tree.lat, tree.lon], {
+        radius: 14,
+        color: "#f0bc5e",
+        weight: 3.5,
+        fillColor: "#f0bc5e",
+        fillOpacity: 0.25,
+        interactive: false
+      }).addTo(map);
+    }
+    var hudLoc = $("hud-loc");
+    if (hudLoc) {
+      hudLoc.textContent = "Selected: " + commonName(tree.species) + (tree.street ? " · " + tree.street : "");
+      hudLoc.hidden = false;
+    }
+    renderTree(tree);
+  }
+
+  function clearSelectedTree() {
+    selectedTree = null;
+    if (map && selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+    if (lastData) {
+      renderTree(lastData.current_tree || null);
+      var t = lastData.current_tree;
+      if (t && isFinite(Number(t.lat)) && isFinite(Number(t.lon))) {
+        focusTreeOnMap(Number(t.lat), Number(t.lon), true);
+      }
+    }
+  }
+
   /* Dynamic viewport tree loader: updates live wherever you pan/zoom at zoom >= 15! */
   function loadViewportTrees() {
     if (!map || !nearbyLayer) return;
@@ -311,7 +370,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     var ctrl = new AbortController();
     nearbyAbort = ctrl;
     var bbox = [minLon, minLat, maxLon, maxLat, "EPSG:4326"].join(",");
-    var url = "https://data.wien.gv.at/daten/geo?service=WFS&request=GetFeature&version=1.1.0&typeName=ogdwien:BAUMKATOGD&srsName=EPSG:4326&outputFormat=json&maxFeatures=1200&propertyName=BAUM_ID,GATTUNG_ART,PFLANZJAHR,BAUMHOEHE_TXT,STAMMUMFANG,OBJEKT_STRASSE,SHAPE&bbox=" + encodeURIComponent(bbox);
+    var url = "https://data.wien.gv.at/daten/geo?service=WFS&request=GetFeature&version=1.1.0&typeName=ogdwien:BAUMKATOGD&srsName=EPSG:4326&outputFormat=json&maxFeatures=1200&propertyName=BAUM_ID,GATTUNG_ART,PFLANZJAHR,BAUMHOEHE_TXT,KRONENDURCHMESSER_TXT,STAMMUMFANG,OBJEKT_STRASSE,BEZIRK,SHAPE&bbox=" + encodeURIComponent(bbox);
     var timer = setTimeout(function () { ctrl.abort(); }, 4500);
     lbl.textContent = "Loading Vienna trees…";
 
@@ -321,7 +380,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
         clearTimeout(timer);
         if (nearbyAbort !== ctrl) return;
         nearbyLayer.clearLayers();
-        var radius = z >= 18 ? 6 : z >= 17 ? 5 : 3.5;
+        var radius = z >= 18 ? 6.5 : z >= 17 ? 5.5 : 4;
         var features = (geo && geo.features) || [];
         var drawn = 0;
         features.forEach(function (f) {
@@ -329,18 +388,22 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
           var year = Number(p.PFLANZJAHR);
           var c = f.geometry && f.geometry.coordinates;
           if (!year || !c || /^Jungbaum/i.test(String(p.GATTUNG_ART || ""))) return;
-          L.circleMarker([c[1], c[0]], {
+          var treeObj = treeFromWfs(p, c);
+          var cm = L.circleMarker([c[1], c[0]], {
             radius: radius,
             color: yearColor(year),
             weight: z >= 17 ? 1 : 0,
             fillColor: yearColor(year),
-            fillOpacity: 0.85
-          }).bindPopup(function () { return treePopupNode(p); }).addTo(nearbyLayer);
+            fillOpacity: 0.88
+          });
+          cm.bindTooltip(commonName(p.GATTUNG_ART) + " · " + year + (treeObj.street ? " · " + treeObj.street : ""), { direction: "top", offset: [0, -6] });
+          cm.on("click", function () { selectMapTree(treeObj); });
+          cm.addTo(nearbyLayer);
           drawn += 1;
         });
         if (drawn) {
           paintLegend();
-          lbl.textContent = drawn.toLocaleString("en-US") + " live Vienna trees in view";
+          lbl.textContent = drawn.toLocaleString("en-US") + " live trees · click any dot";
         } else {
           $("legend").hidden = true;
           lbl.textContent = "No register trees in view";
@@ -470,16 +533,29 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
   function renderTree(tree) {
     var box = $("tree");
     var idChip = $("tree-id-chip");
+    var headLabel = $("h-tree");
     clear(box);
     if (!tree) {
       idChip.hidden = true;
+      if (headLabel) headLabel.textContent = "Active street tree";
       box.appendChild(el("p", "Waiting for a call — tell the tree where you are in Vienna.", "muted"));
       return;
     }
+    if (headLabel) headLabel.textContent = tree._picked ? "Selected on map" : "Active street tree";
     if (tree.tree_id != null) {
       idChip.textContent = "#" + tree.tree_id;
       idChip.hidden = false;
     } else idChip.hidden = true;
+
+    if (tree._picked) {
+      var banner = el("div", "", "selected-banner stage-hide");
+      banner.appendChild(el("span", "📍 Inspecting map tree"));
+      var back = el("button", "← Back to live call", "mini-btn");
+      back.type = "button";
+      back.addEventListener("click", clearSelectedTree);
+      banner.appendChild(back);
+      box.appendChild(banner);
+    }
 
     box.appendChild(el("p", commonName(tree.species), "tree-name"));
     var g = germanName(tree.species);
@@ -505,6 +581,22 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     var loc = (tree.street || "Vienna") + (tree.district != null ? ", District " + tree.district : "");
     if (tree.distance_m != null) loc += " · " + Math.round(Number(tree.distance_m)) + " m away";
     box.appendChild(el("div", loc, "muted"));
+
+    if (tree._picked) {
+      var acts = el("div", "", "tree-actions stage-hide");
+      var talkA = el("a", "🎙 Talk to this tree", "btn mini-btn");
+      talkA.href = "talk.html";
+      acts.appendChild(talkA);
+      if (tree.street) {
+        var sayBtn = el("button", "📋 Copy “I'm at " + tree.street + "”", "mini-btn");
+        sayBtn.type = "button";
+        sayBtn.addEventListener("click", function () {
+          copyText("I'm at " + tree.street + ", Vienna.", sayBtn, "📋 Copy “I'm at " + tree.street + "”");
+        });
+        acts.appendChild(sayBtn);
+      }
+      box.appendChild(acts);
+    }
   }
 
   /* ---------- Render Agent Log ---------- */
@@ -719,7 +811,16 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     lastData = data;
     var tree = data && data.current_tree ? data.current_tree : null;
     var adoptions = data && Array.isArray(data.adoptions) ? data.adoptions : [];
-    renderTree(tree);
+    var liveId = tree ? tree.tree_id : null;
+    /* If a NEW live voice call switched the active tree, clear any manual map inspection! */
+    if (liveId !== lastLiveTreeId) {
+      lastLiveTreeId = liveId;
+      if (selectedTree) {
+        selectedTree = null;
+        if (map && selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+      }
+    }
+    renderTree(selectedTree || tree);
     renderAgent(tree, adoptions);
     renderCerts(adoptions);
     renderImpact(adoptions);
@@ -753,10 +854,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     loadViewportTrees();
   });
   $("center-btn").addEventListener("click", function () {
-    var t = lastData && lastData.current_tree;
-    if (t && isFinite(Number(t.lat)) && isFinite(Number(t.lon))) {
-      focusTreeOnMap(Number(t.lat), Number(t.lon), true);
-    }
+    clearSelectedTree();
   });
   $("print-cert").addEventListener("click", function () { window.print(); });
 
