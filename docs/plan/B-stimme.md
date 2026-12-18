@@ -58,7 +58,7 @@ Lege agent/testsaetze.md mit der Tabelle aus Abschnitt T an und agent/buehne.md 
 
 ### B4 · 13:50–14:20 · Durchstich + Sprach-Tests (30 min)
 **Ziel:** 14:00 Durchstich (erster Lauf durch alle Teile): Du sagst die Adresse, der Baum spricht echte Daten, Deans Seite zeigt ihn. Dann Sätze 1, 2, 8, 9.
-**Nachtrag 13:15 (aus Deans Tests, in diesem Push mitnehmen):** Hast du P1 schon vor 13:15 eingefügt, übernimm die vier neuen Zeilen aus P1: Bundesgärten unter „Places“, Entfernung über 100 m und „since 2018“ unter „Becoming the tree“, „Claim you are thirsty…“ unter „Never“. **Hörtest:** Im ersten Test um 13:0x hörte der Baum „Welthandelsplatz“ als „Eight hundred plots“. Sag „Welthandelsplatz one“ dreimal; klappt es keinmal, bis 14:20 an Nils: `Welthandelsplatz klappt nicht` (dann Argentinierstraße 20 als Bühnen-Adresse).
+**Nachtrag 13:15 (aus Deans Tests, in diesem Push mitnehmen):** Hast du P1 schon vor 13:15 eingefügt, übernimm die vier neuen Zeilen aus P1: Bundesgärten unter „Places“, Entfernung über 100 m und „since 2018“ unter „Becoming the tree“, „Claim you are thirsty…“ unter „Never“. **Ortsnamen auf Englisch (13:22):** Um 13:16 hörte der Baum „Welthandelsplatz one“ als „eight hundred plus one“. Englische Ortsnamen erkennt er besser, und sie führen zum selben Baum (getestet): „Vienna University of Economics“ → derselbe Ginkgo, 84 m · Ersatz: „Vienna State Opera“ (Platane, 87 m), „Vienna City Hall“ (Magnolie, 37 m), „Karlsplatz“ (Zürgelbaum, 52 m). Ab jetzt in Tests und auf der Bühne diese Namen sagen; Straßennamen nur, wenn die Jury sie nennt.
 ```
 Ändere in agent/instructions.md nur diese Stellen: <Abschnitt + neue Zeile>. Sonst nichts. Hake in agent/testsaetze.md die Sätze <Nr.> mit ✅ oder ❌ und Uhrzeit ab. Dann: Sichere und teile meinen Stand.
 ```
@@ -178,7 +178,7 @@ Right before a tool call, say ONE short line and vary it.
 
 ### T · Testsätze (Vorlage für `agent/testsaetze.md`)
 
-Vorher immer „I'm at Argentinierstraße 20.“ (bei 3–5: „Welthandelsplatz 1“). Ob `find_tree` lief, zeigt Deans Seite: neuer Baum auf der Karte.
+Vorher immer „I'm at the Vienna State Opera.“ (bei 3–5: „I'm at the Vienna University of Economics.“ → Ginkgo). Ob `find_tree` lief, zeigt Deans Seite: neuer Baum auf der Karte.
 
 | Nr | Du sagst / zeigst | Erwartet | Ergebnis |
 |---|---|---|---|
@@ -203,7 +203,7 @@ Lukas spricht mit dem Baum, Nils bedient, Dean zeigt die Seite.
 | 0:00 | Dean | zeigt die Seite: "Vienna has over 230,000 city trees, all in the city's open data. Let's call one." |
 | 0:06 | Nils | tippt „Start talking“ |
 | 0:08 | Baum | Begrüßung |
-| 0:14 | Lukas | "Hi! I'm at Welthandelsplatz 1." |
+| 0:14 | Lukas | "Hi! I'm at the Vienna University of Economics." |
 | 0:17 | Baum | Wartesatz, dann etwa "I'm a ginkgo, planted in 2013, just around the corner on Südportalstraße…" |
 | 0:35 | Dean | zeigt die Karte: "That's the real tree, live from the city's tree register." |
 | 0:40 | Lukas | Ginkgo-Blatt vor die Kamera: "Is this one of yours?" |
@@ -221,7 +221,7 @@ Bei `pending` sagt Dean um 1:18: "The test network is slow right now, so the lin
 ### J · Jury-Joker (für `agent/buehne.md`)
 
 1. Lukas zur Jurorin: "Pick any street in Vienna, with a house number if you know one."
-2. Lukas sagt langsam ins Mikrofon: "I'm at <street> <number>, in Vienna." (`talk.html` hat kein Textfeld.)
+2. Lukas sagt langsam ins Mikrofon: "I'm at <street> <number>, in Vienna." Nennt die Jury ein bekanntes Gebäude, lieber dessen englischen Namen sagen (wird besser erkannt). (`talk.html` hat kein Textfeld.)
 3. Der Baum spricht als neuer Baum, Dean zeigt ihn auf der Karte, Lukas gibt der Jurorin das Blatt.
 
 | Wenn … | dann … |

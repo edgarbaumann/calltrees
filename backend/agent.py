@@ -81,8 +81,10 @@ async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None =
 
 
 async def _post(path: str, payload: dict) -> dict:
+    # TOOL_KEY: only needed when the agent runs in LiveKit Cloud and reaches the laptop via the tunnel
+    headers = {"x-tool-key": os.environ["TOOL_KEY"]} if os.getenv("TOOL_KEY") else {}
     async with httpx.AsyncClient(timeout=TOOL_LIMIT_S) as client:
-        resp = await client.post(f"{SERVER_URL}{path}", json=payload)
+        resp = await client.post(f"{SERVER_URL}{path}", json=payload, headers=headers)
         resp.raise_for_status()
         return resp.json()
 

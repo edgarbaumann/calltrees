@@ -88,6 +88,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | Git-Konflikt | nichts löschen, „Bei Konflikt“-Regel aus AGENTS.md der KI sagen, melden | fremde Datei: deren Fassung nehmen; Nils hilft |
 | Percept-1 oder LiveKit spricht bis 13:20 nicht | Fehlermeldung an Nils' KI, Agent neu starten | Simulations-Skript ruft dieselben Werkzeuge auf; in der Demo sagen „we simulate the conversation here“; Rohvideo zeigt den Rest |
 | Verbindung bricht ab (Beta) | „Start talking“ neu drücken | Video als Ersatz |
+| Stimme ruckelt (13:16 passiert, Venue-WLAN) | Handy-Hotspot für Nils' Laptop testen | Agent in LiveKit Cloud betreiben (Code vorbereitet, `TOOL_KEY`); braucht Nils' Ja, weil der Percept-Schlüssel dann als Secret bei LiveKit liegt |
 | „limit is 5 concurrent sessions“ (13:09 passiert) | alle drücken „End“ und schließen `talk.html`, 30 s warten; höchstens 3 testen gleichzeitig | Video |
 | Percept-1 spricht gar nicht | Simulations-Skript; Deans Seite liest mit `?speak=1` vor | Video |
 | Baumdaten langsam | nichts, der Server antwortet nach 4,5 s mit dem Demo-Baum | feste Bühnen-Straßen vorher testen (Lukas' Liste) |
@@ -128,6 +129,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | D-107 | `find_tree` mit Gesamt-Zeitlimit 4,5 s | vorher bis zu 12 s möglich |
 | D-109 | `adopt` antwortet nach höchstens 4 s; die Überweisung läuft im Hintergrund, der Link erscheint danach auf der Urkunde | Baum verstummt sonst bis 25 s (Codex) |
 | D-110 | Schreib-Aufrufe nur vom Laptop selbst, Token höchstens 60 je Stunde, Ersatz-Video beim ersten Erfolg | Tunnel-Link ist öffentlich; Video-Upload zu knapp vor 18:00 (Codex) |
+| D-111 | Auf der Bühne englische Ortsnamen sagen („Vienna University of Economics“ → derselbe Ginkgo, 84 m) | Percept-1 hörte „Welthandelsplatz one“ als „eight hundred plus one“ (13:16) |
 | D-108 | Keine Auswahl „großer Baum“; Bühnen-Baum bleibt der Ginkgo am Welthandelsplatz 1 | Lukas' Kamera-Test, Skript und Video hängen am Ginkgo (Gegenleser) |
 
 ## Ehrliches Urteil

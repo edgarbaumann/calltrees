@@ -8,6 +8,7 @@ Contract: docs/vertrag.md
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 import re
@@ -76,9 +77,15 @@ def _safe_error(exc: BaseException) -> str:
 
 
 def _local_only(request: Request) -> None:
-    """Writes come only from the agent and check.py on this laptop, never through the tunnel."""
-    if any(h in request.headers for h in TUNNEL_HEADERS):
-        raise HTTPException(403, "Only the tree agent on this laptop may call this.")
+    """Writes come from the agent and check.py on this laptop. Through the tunnel only with the
+    shared TOOL_KEY header (for an agent hosted in LiveKit Cloud); without TOOL_KEY in .env never."""
+    if not any(h in request.headers for h in TUNNEL_HEADERS):
+        return
+    key = os.getenv("TOOL_KEY", "")
+    sent = request.headers.get("x-tool-key", "")
+    if key and hmac.compare_digest(sent.encode(), key.encode()):
+        return
+    raise HTTPException(403, "Only the tree agent may call this.")
 
 
 STATE: dict = {"current_tree": trees.DEMO_TREE, "adoptions": _load_adoptions()}

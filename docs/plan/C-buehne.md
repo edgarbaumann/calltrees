@@ -162,7 +162,7 @@ Pitch zweimal mit Stoppuhr, einmal mit abgebrochener Demo (Video starten). Bühn
 
 **[0:35 Dean]** Call a Tree is a voice-and-vision agent. You say where you are, the real tree next to you answers, it sees what your camera shows, and you can adopt it, as a person or for your company. Let's try. Please name any street in Vienna, with a house number.
 
-**[0:50 Live]** Lukas: "Hi tree, I'm at [street + number]." The tree answers with real data, the map jumps. Lukas shows a leaf: "Is this one of yours?" Then: "I'd like to adopt you. I'm [name], ten euros." [If company adoption works: "…for my company, [company], fifty euros."] The certificate appears; Nils opens the transaction link.
+**[0:50 Live]** Lukas: "Hi tree, I'm at the Vienna University of Economics." The tree answers with real data, the map jumps. Lukas shows a leaf: "Is this one of yours?" Then: "I'd like to adopt you. I'm [name], ten euros." [If company adoption works: "…for my company, [company], fifty euros."] The certificate appears; Nils opens the transaction link.
 *(Fallback: Argentinierstraße 20. Stuck over 20 s → Dean: "Percept-1 is in beta – here is the same flow recorded an hour ago." Start the video.)*
 
 **[2:05 Dean]** Why an agent? No buttons, no forms. From one spoken sentence it decides alone: when it has a real address, which tree it is, what personality fits, what it sees, and whether an adoption is valid. It confirms before it calls the blockchain tool, and if the chain is slow, it says so.
@@ -176,7 +176,7 @@ Pitch zweimal mit Stoppuhr, einmal mit abgebrochener Demo (Video starten). Bühn
 | Zeit | Bild | Ton |
 |---|---|---|
 | 0:00–0:05 | Lukas mit Handy vor dem Laptop | Lukas: "This is Call a Tree. Let's talk to a real tree in Vienna." |
-| 0:05–0:30 | Gespräch, Schwenk auf die Karte | Lukas: "Hi! I'm at Welthandelsplatz 1." (wie Bühnenskript S; dort steht der Ginkgo, passend zum Blatt) Baum antwortet, Marker springt. |
+| 0:05–0:30 | Gespräch, Schwenk auf die Karte | Lukas: "Hi! I'm at the Vienna University of Economics." (wie Bühnenskript S; führt zum Ginkgo an der Südportalstraße, passend zum Blatt) Baum antwortet, Marker springt. |
 | 0:30–0:50 | Blatt vor die Kamera | Lukas: "Is this one of your leaves?" Baum reagiert. |
 | 0:50–1:20 | Urkunde, dann Snowtrace | Lukas: "I'd like to adopt you. I'm Lukas, ten euros." – "Yes." Nils öffnet den Link. |
 | 1:20–1:45 | Bühnenansicht, Impact proof | Dean: "Percept-1 by Mazed hears, speaks and sees through LiveKit. It calls two tools: find_tree searches Vienna's open register of over 230,000 trees, adopt writes the sponsorship to the Avalanche Fuji testnet. Companies fund, citizens care, the chain proves it." |

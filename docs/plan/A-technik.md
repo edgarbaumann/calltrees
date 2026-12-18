@@ -85,7 +85,7 @@ Bei Fehler: Ursache in 2 Sätzen, dann Lösung nur in backend/agent.py oder requ
 Laut Percept-1-Doku: kein stt, tts oder vad übergeben, video_input NICHT einschalten, nicht den Modus "console" nutzen.
 Doku: https://percept.mazed.ai/#quickstart und https://percept.mazed.ai/#guide-tools
 ```
-Test 1: http://localhost:8000/talk.html → „Start talking“ → Kamera und Mikrofon erlauben → *"I'm at Argentinierstraße 20."*
+Test 1: http://localhost:8000/talk.html → „Start talking“ → Kamera und Mikrofon erlauben → *"I'm at the Vienna State Opera."* (englische Ortsnamen erkennt Percept-1 besser als deutsche Straßennamen)
 Test 2: Console-Link aus U3 öffnen ✅ (oder cloud.livekit.io → Projekt → Agents → Console ✅; braucht livekit-agents ≥ 1.5.2 ✅).
 - **Geklappt, wenn:** der Baum grüßt, in U1 steht `POST /api/find_tree … 200`, der Baum nennt Art und Pflanzjahr.
 - **Melden:** `fertig: Baum spricht`.
