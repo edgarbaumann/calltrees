@@ -1,0 +1,64 @@
+# Einrichtung je Person
+
+Stand: 18.12.2026, 12:40 · Repo: https://github.com/nilsvonchossy-arch/call-a-tree (privat, Nils schaltet es um 17:00 öffentlich)
+
+Erst „Für alle“, dann den eigenen Teil. Wer 15 Minuten festhängt, schreibt in den Gruppenchat: `blockiert seit 15 min: <was>`.
+
+## Für alle (etwa 15 Minuten)
+
+1. **Grok Build öffnen und Guthaben holen (5 min).** Den Einlöse-Link aus der Mail der Veranstalter selbst öffnen. Bestehende Nutzer: 30 $ Guthaben. Neue Nutzer: Premium-Monat, braucht eine Kreditkarte; ob du das willst, entscheidest du selbst. Ohne Guthaben geht der Gratis-Plan.
+2. **Einladung annehmen (2 min).** Mail von GitHub „invited you to collaborate on nilsvonchossy-arch/call-a-tree“ öffnen und „Accept“ drücken. Keine Mail? https://github.com/notifications öffnen.
+3. **Git prüfen (1 min).** In Grok Build ein Terminal öffnen (Menü „Terminal“ → „New Terminal“) und `git --version` eingeben. Steht eine Zahl da, weiter. Sonst Windows: „Git for Windows“ von https://git-scm.com installieren; Mac: `xcode-select --install` (dauert länger, sofort melden).
+4. **Repo holen (3 min).** In Grok Build `Strg+Umschalt+P` (Mac: `Cmd+Umschalt+P`) → „Git: Clone“ → „Clone from GitHub“ → im Browser bei GitHub anmelden → `call-a-tree` wählen → Ordner „Dokumente“ → „Open“.
+5. **Rolle sagen (1 min).** Im Agenten-Chat von Grok Build schreiben: „Ich bin Rolle X, wir sind N Personen. Lies AGENTS.md und docs/vertrag.md und fass mir in drei Sätzen zusammen, was ich baue.“ Grok Build liest `AGENTS.md` von selbst.
+6. **Die zwei Git-Sätze üben (2 min).** „Hol den neuesten Stand.“ und später „Sichere und teile meinen Stand.“ Nach jedem Schritt, der läuft, spätestens alle 30 Minuten.
+
+**Schlüssel:** stehen nur in der Mail und in deiner eigenen `.env`. Nie ins Repo, nie in den Gruppenchat, nie in einen KI-Prompt. Die `.env` legst du nur an, wenn deine Rolle sie braucht (siehe unten).
+
+## A Technik (Nils) – etwa 25 Minuten
+
+Werkzeuge: Grok Build, Python 3.12, LiveKit Cloud (Konto von Nils), Percept-1-Schlüssel aus der Mail.
+
+1. Umgebung: `python -m venv .venv`, dann Windows `.venv\Scripts\activate` (Mac `source .venv/bin/activate`), dann `pip install -r requirements.txt` (3–5 min).
+2. `.env` anlegen: `.env.example` kopieren und als `.env` speichern. Werte selbst eintragen: `MAZED_API_KEY` aus der Mail, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` aus dem LiveKit-Projekt (Settings → Keys), später `FUJI_*` von der Krypto-Person persönlich.
+3. Server starten: `python -m uvicorn backend.main:app --reload --port 8000`
+4. Prüfbefehl in einem zweiten Terminal: `python backend/check.py` → am Ende `ALL OK`.
+5. Agent starten in einem dritten Terminal: `python backend/agent.py dev`
+6. Im LiveKit-Test-Frontend (Agents Playground oder Sandbox-Link) verbinden, Mikrofon und Kamera an, „I'm at Argentinierstraße 20“ sagen.
+
+**Fertig, wenn:** `check.py` `ALL OK` zeigt und der Baum im Browser auf einen Satz antwortet. Dann im Gruppenchat `BAUM-LINK: <Adresse>` für B posten.
+
+## B Stimme – etwa 10 Minuten (bei 3 Personen 20, wegen Krypto)
+
+Werkzeuge: Grok Build, Browser mit Mikrofon und Kamera, eigene KI-Konten für Texte. Bei 3 Personen zusätzlich Python und das Test-Wallet (siehe D).
+
+1. „Für alle“ abarbeiten.
+2. `agent/instructions.md` und `agent/keyterms.txt` öffnen und lesen. Das ist die Persönlichkeit des Baums, Englisch.
+3. Bis A `BAUM-LINK:` meldet: Testsätze schreiben (`agent/testsaetze.md`) und die Persönlichkeit verbessern.
+4. Mit dem Link von A im Browser mit dem Baum sprechen, Mikrofon und Kamera erlauben.
+
+**Prüfbefehl:** ein Testgespräch, Ergebnis in `agent/testsaetze.md` abhaken.
+**Fertig, wenn:** das Repo in Grok Build offen ist und Grok Build deine Rolle in drei Sätzen erklärt hat.
+
+## C Bühne – etwa 10 Minuten
+
+Werkzeuge: Grok Build, Browser, Python nur für den kleinen Test-Server (Mac: `python3`).
+
+1. „Für alle“ abarbeiten.
+2. Seite ohne Server starten: Terminal, `cd web`, dann `python -m http.server 5500` (Mac: `python3 -m http.server 5500`). Im Browser http://localhost:5500 öffnen. Gibt es kein Python: Grok Build bitten, „einen kleinen lokalen Webserver für den Ordner web“ zu starten.
+3. In `web/index.html` steht oben `const DATA_URL`. Ohne Server auf `"sample.json"` stellen, später zurück auf `"/api/state"`.
+
+**Prüfbefehl:** Seite im Browser neu laden, Baum aus `sample.json` ist sichtbar.
+**Fertig, wenn:** die Seite die Daten aus `sample.json` anzeigt.
+
+## D Krypto und Abgabe (nur bei 4 Personen; bei 3 Personen macht B das) – etwa 20 Minuten
+
+Werkzeuge: Grok Build, Python 3.10 oder neuer, Test-Wallet im Avalanche-Testnetz Fuji (legt Nils an, Schlüssel bekommst du persönlich).
+
+1. „Für alle“ abarbeiten.
+2. Umgebung: `python -m venv .venv`, aktivieren (siehe A), `pip install web3 python-dotenv`.
+3. `.env` anlegen mit nur zwei Zeilen: `FUJI_RPC_URL` und `FUJI_PRIVATE_KEY` (Wert von Nils persönlich, nie im Chat).
+4. `crypto/README.md` lesen. Dort steht, was `send_adoption` bekommt und zurückgibt.
+
+**Prüfbefehl:** `python crypto/adoption.py` gibt einen Link aus, der im Explorer eine Transaktion zeigt.
+**Fertig, wenn:** Umgebung steht und `.env` die zwei Werte hat (oder Nils gesagt hat, dass das Wallet noch fehlt).

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Call a Tree</title>
+</head>
+<body>
+  <!-- Placeholder from the starter pack. Role C replaces this page with Grok Build. -->
+  <h1>Call a Tree</h1>
+  <p>Vienna's trees can talk now.</p>
+  <pre id="state">loading…</pre>
+  <p><small>Data: City of Vienna – data.wien.gv.at (CC BY 4.0)</small></p>
+  <script>
+    // One line to switch data source: "sample.json" (without server) or "/api/state" (with server).
+    const DATA_URL = "/api/state";
+    fetch(DATA_URL).then(r => r.json())
+      .then(d => document.getElementById("state").textContent = JSON.stringify(d, null, 2))
+      .catch(e => document.getElementById("state").textContent = "No data: " + e);
+  </script>
+</body>
+</html>

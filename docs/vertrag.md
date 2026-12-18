@@ -1,0 +1,69 @@
+# Vertrag: welche Daten fließen
+
+Stand: 18.12.2026, 12:40 · Ändern darf nur A, mit Ansage im Gruppenchat (`VERTRAG: <Änderung>`). Alle bauen gegen dieses Beispiel, nicht gegen die echten Teile der anderen.
+
+## So hängt es zusammen
+
+Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/agent.py`, liest `agent/instructions.md`) → Werkzeuge `find_tree` und `adopt` → unser Server (`backend/main.py`, Port 8000) → Baumkataster Wien, Adresssuche Nominatim, Krypto-Funktion (`crypto/adoption.py`) → Webseite (`web/`) liest `GET /api/state`.
+
+## Werkzeuge und Adressen
+
+| Name | Wer baut | Bekommt | Gibt zurück |
+|---|---|---|---|
+| Werkzeug `find_tree` im Agenten → `POST /api/find_tree` | A | `{"address": "Argentinierstraße 20, Wien"}` (oder `{"lat": 48.196, "lon": 16.372}`) | Baum, siehe unten. Ohne Treffer oder bei Fehler: Demo-Baum mit `"demo": true`. Antwort in unter 5 s. |
+| Werkzeug `adopt` im Agenten → `POST /api/adopt` | A | `{"tree_id": 395521, "amount": 5, "sponsor": "Anna"}` | Erfolg: `{"ok": true, "tx_url": "https://testnet.snowtrace.io/tx/0x…", "certificate_id": 1}` · Krypto scheitert: `{"ok": false, "pending": true, "certificate_id": 1}` |
+| Krypto-Funktion `send_adoption(tree_id, amount, sponsor)` in `crypto/adoption.py` | B (3 Pers.) oder D (4 Pers.) | `tree_id: int`, `amount: float`, `sponsor: str` | Explorer-Link als Text. Fehler = Exception. Fertig in unter 20 s. |
+| `GET /api/state` | A | – | `{"current_tree": {Baum}, "adoptions": [{Urkunde}, …]}` |
+| `agent/instructions.md` | B | – | Text, den der Agent beim Start lädt. Änderung wirkt nach Neustart des Agenten. |
+| `agent/keyterms.txt` | B | – | Wörter (Straßennamen), die Percept-1 besser erkennen soll, eine je Zeile. |
+
+## Baum (Antwort von `find_tree`, `current_tree` in `/api/state`)
+
+```json
+{
+  "tree_id": 395521,
+  "species": "Hibiscus syriacus 'Blue Bird' (Garteneibisch)",
+  "planted": 2024,
+  "age_years": 2,
+  "height": "0-5 m",
+  "crown": "0-3 m",
+  "trunk_cm": 16,
+  "street": "Argentinierstraße",
+  "district": 4,
+  "lat": 48.196134,
+  "lon": 16.37246,
+  "distance_m": 45,
+  "address": "Argentinierstraße 20, Wien",
+  "demo": false,
+  "source": "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"
+}
+```
+
+- `species`: lateinischer Name, Sorte und deutscher Name in Klammern, wie im Kataster. Der Agent übersetzt ins Englische.
+- `trunk_cm`: Stammumfang in cm. `height` und `crown`: Klassen als Text.
+- `distance_m`: Abstand der Adresse zum Baum in Metern.
+- `demo: true`: Ersatzbaum, weil Adresse oder Baumdaten nicht antworten.
+
+## Urkunde (ein Eintrag in `adoptions`)
+
+```json
+{
+  "certificate_id": 1,
+  "tree_id": 395521,
+  "species": "Hibiscus syriacus 'Blue Bird' (Garteneibisch)",
+  "street": "Argentinierstraße",
+  "sponsor": "Anna",
+  "amount": 5,
+  "tx_url": "https://testnet.snowtrace.io/tx/0x…",
+  "time": "14:05"
+}
+```
+
+`tx_url` ist `null`, solange die Überweisung aussteht („pending“). Beispiel mit beiden Fällen: `web/sample.json`.
+
+## Grenzen
+
+- Werkzeug-Aufruf höchstens 55 s (Percept-1), unser Ziel unter 5 s; `adopt` bis 25 s.
+- Antwort eines Werkzeugs höchstens etwa 14 KB.
+- Percept-1 versteht und spricht nur Englisch.
+- Quellenangabe auf jeder Ansicht: „Data: City of Vienna – data.wien.gv.at (CC BY 4.0)“.

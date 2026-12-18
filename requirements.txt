@@ -1,0 +1,12 @@
+# Role A installs everything. B/D (crypto) only need: web3 python-dotenv. C needs nothing.
+# Server
+fastapi
+uvicorn
+httpx
+python-dotenv
+# Percept-1 agent (LiveKit + Mazed plugin, see https://percept.mazed.ai/#install)
+livekit-agents~=1.8
+livekit-plugins-mazed @ https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl
+livekit-api
+# Avalanche Fuji testnet
+web3

@@ -1,0 +1,22 @@
+# Words Percept-1 should recognise (one per line). Role B may add street names here.
+Vienna
+Argentinierstraße
+Mariahilfer Straße
+Praterstraße
+Taborstraße
+Landstraßer Hauptstraße
+Wiedner Hauptstraße
+Favoritenstraße
+Gumpendorfer Straße
+Währinger Straße
+Alser Straße
+Josefstädter Straße
+Linke Wienzeile
+Ringstraße
+Karlsplatz
+Schwedenplatz
+Rathausplatz
+Welthandelsplatz
+Prater
+Augarten
+Avalanche

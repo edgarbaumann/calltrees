@@ -1,0 +1,41 @@
+{
+  "current_tree": {
+    "tree_id": 313023,
+    "species": "Fraxinus ornus 'Obelisk' (Säulenblumenesche)",
+    "planted": 2018,
+    "age_years": 8,
+    "height": "0-5 m",
+    "crown": "0-3 m",
+    "trunk_cm": 25,
+    "street": "Argentinierstraße",
+    "district": 4,
+    "lat": 48.19512,
+    "lon": 16.37303,
+    "distance_m": 105,
+    "address": "Argentinierstraße 20, Wien",
+    "demo": false,
+    "source": "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"
+  },
+  "adoptions": [
+    {
+      "certificate_id": 1,
+      "tree_id": 313023,
+      "species": "Fraxinus ornus 'Obelisk' (Säulenblumenesche)",
+      "street": "Argentinierstraße",
+      "sponsor": "Anna",
+      "amount": 5,
+      "tx_url": "https://testnet.snowtrace.io/tx/0x0000000000000000000000000000000000000000000000000000000000000000",
+      "time": "14:05"
+    },
+    {
+      "certificate_id": 2,
+      "tree_id": 313023,
+      "species": "Fraxinus ornus 'Obelisk' (Säulenblumenesche)",
+      "street": "Argentinierstraße",
+      "sponsor": "Ben",
+      "amount": 10,
+      "tx_url": null,
+      "time": "14:12"
+    }
+  ]
+}
