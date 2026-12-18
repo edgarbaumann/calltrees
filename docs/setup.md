@@ -22,10 +22,10 @@ Werkzeuge: Grok Build, Ubuntu (WSL) mit Python, LiveKit Cloud (Konto von Nils, G
 **Wichtig auf Nils' Laptop:** Windows blockiert dort zwei Programmteile von Percept-1 (`av`) und web3 (`bitarray`) („Anwendungssteuerungsrichtlinie“). Darum laufen Server und Agent in **Ubuntu (WSL)**. Die Umgebung liegt schon unter `~/.venvs/call-a-tree`.
 
 1. LiveKit-Konto und Projekt anlegen (nur Nils, 5 min): https://cloud.livekit.io → Sign up (mit GitHub) → Projekt `call-a-tree` → Settings → Keys.
-2. `.env` im Repo-Hauptordner: `.env.example` kopieren, als `.env` speichern, Werte selbst eintragen: `MAZED_API_KEY` (Mail), `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (LiveKit). `FUJI_*` stehen schon drin (Test-Wallet).
+2. `.env` im Repo-Hauptordner: Sie existiert schon (Test-Wallet). Nie mit `.env.example` überschreiben; nur falls sie fehlt, in Ubuntu `test -e .env || cp .env.example .env`. Werte selbst eintragen: `MAZED_API_KEY` (Mail), `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (LiveKit). `FUJI_*` stehen schon drin (Test-Wallet).
 3. Ubuntu-Terminal 1: `cd /mnt/c/dev/projekte/call-a-tree && source ~/.venvs/call-a-tree/bin/activate && python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000`
-4. Ubuntu-Terminal 2 (gleicher Ordner, gleiche Umgebung): `python backend/check.py` → am Ende `ALL OK`.
-5. Ubuntu-Terminal 3: `python backend/agent.py dev`
+4. Ubuntu-Terminal 2: in jedem neuen Ubuntu-Terminal zuerst `cd /mnt/c/dev/projekte/call-a-tree && source ~/.venvs/call-a-tree/bin/activate`, dann `python backend/check.py` → am Ende `ALL OK` (`DEGRADED` = läuft, aber Demo-Baum oder Urkunde ohne Link; Grund steht über `[WARN]`).
+5. Ubuntu-Terminal 3 (wieder erst `cd` und `source` wie oben): `python backend/agent.py dev`
 6. Test: im Browser http://localhost:8000/talk.html → „Start talking“ → „I'm at Argentinierstraße 20“. Alternativ: Agent Console in LiveKit Cloud (Projekt → Agents → Console; braucht Nils' Login).
 7. Für alle anderen Geräte (Kamera braucht https): Tunnel ohne Konto in Ubuntu mit `~/bin/cloudflared tunnel --url http://localhost:8000` (fehlt die Datei: Linux-Datei `cloudflared-linux-amd64` von https://github.com/cloudflare/cloudflared/releases nach `~/bin/cloudflared` laden, `chmod +x`) → Adresse im Gruppenchat als `BAUM-LINK: https://…/talk.html`.
 
@@ -65,5 +65,5 @@ Werkzeuge: Grok Build, Python 3.10 oder neuer, Test-Wallet im Avalanche-Testnetz
 
 **Achtung Windows:** Meldet Python „Eine Anwendungssteuerungsrichtlinie hat diese Datei blockiert“, sofort `blockiert:` melden. Dann testet D über Ubuntu (WSL) oder am Laptop von A.
 
-**Prüfbefehl:** `python crypto/adoption.py` gibt einen Link aus, der im Explorer eine Transaktion zeigt.
+**Prüfbefehl:** `python crypto/adoption.py --dry-run` (baut und signiert, sendet nicht). Echte Überweisung mit `python crypto/adoption.py` nur bis 13:50; danach sendet nur Nils' Laptop.
 **Fertig, wenn:** Umgebung steht und `.env` die zwei Werte hat (oder Nils gesagt hat, dass das Wallet noch fehlt).

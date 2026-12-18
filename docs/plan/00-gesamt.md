@@ -54,7 +54,7 @@ Sprech-Seite mit Kamera (`talk.html`, Aussehen Dean) → LiveKit Cloud (Konto Ni
 | 12:30–12:50 | Einrichtung nach Karte (Start-Lotse führt) | – |
 | 12:50–14:00 | Gerüste parallel, jede Person in ihrem Ordner | 13:20 Nils → Lukas `BAUM-LINK:` · 13:50 Edgar → Nils `fertig: crypto` |
 | 13:00 | Kurz-Abstimmung (Dean), Essen in Schichten | – |
-| **14:00** | **Durchstich:** Adresse sagen → Baum spricht mit echten Daten → erscheint auf der Karte | Dean stellt die Seite auf `/api/state` (läuft bei Nils) |
+| **14:00** | **Durchstich:** Adresse sagen → Baum spricht mit echten Daten → erscheint auf der Karte. Den ersten Lauf, der klappt, sofort mit dem Handy filmen und „nicht gelistet“ hochladen (Ersatz-Video, Link an Edgar) | Dean stellt die Seite auf `/api/state` (läuft bei Nils) |
 | 14:00–15:30 | Kern: Kamera, Patenschaft mit Testnetz, Urkunde, Bühnenansicht, README | 15:00 Lukas → Dean Bühnenskript |
 | **15:30** | **Kern-Check:** ganzer Ablauf dreimal hintereinander, danach sofort Rohvideo | – |
 | 15:30–16:00 | nur ein Kann, wenn der Kern läuft, sonst Fehler beheben | – |
@@ -102,7 +102,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 3. Abschnitt „Impact proof“ für Firmen (Soll)
 4. Kamera-Reaktion als Bühnenpunkt (bleibt im Agenten, wird nur nicht vorgeführt)
 5. Echte Testnetz-Überweisung → Urkunde „pending“ (Soll)
-6. Nie streichen: Muss, Rohvideo um 15:30, Geheimnis-Prüfung, Abgabe bis 17:30.
+6. Nie streichen: Muss, Ersatz-Video vom ersten Durchstich, Rohvideo um 15:30, Geheimnis-Prüfung, Abgabe bis 17:30.
 
 ## Bühne und Abgabe
 
@@ -123,11 +123,13 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | D-105 | Firmen-Patenschaft als Soll (`company`), nie als CO₂-Ausgleich | Nils' Idee; EU-Richtlinie 2024/825 ⚠️ |
 | D-106 | Pläne je Person auch im Repo (`docs/plan/`) | Jede KI kann die Datei direkt lesen |
 | D-107 | `find_tree` mit Gesamt-Zeitlimit 4,5 s | vorher bis zu 12 s möglich |
+| D-109 | `adopt` antwortet nach höchstens 4 s; die Überweisung läuft im Hintergrund, der Link erscheint danach auf der Urkunde | Baum verstummt sonst bis 25 s (Codex) |
+| D-110 | Schreib-Aufrufe nur vom Laptop selbst, Token höchstens 60 je Stunde, Ersatz-Video beim ersten Erfolg | Tunnel-Link ist öffentlich; Video-Upload zu knapp vor 18:00 (Codex) |
 | D-108 | Keine Auswahl „großer Baum“; Bühnen-Baum bleibt der Ginkgo am Welthandelsplatz 1 | Lukas' Kamera-Test, Skript und Video hängen am Ginkgo (Gegenleser) |
 
 ## Ehrliches Urteil
 
-**Machbar: ja**, Muss und Soll bis 15:30. Das größte Risiko ist Percept-1 (Beta) zusammen mit der LiveKit-Einrichtung auf Nils' Laptop: Alles hängt daran, dass der Baum bis etwa 13:20 einen Satz spricht. Dagegen: Ubuntu ist schon getestet, die Sprech-Seite steht, Plan B (Simulations-Skript) ist vorbereitet, das Rohvideo um 15:30 sichert die Abgabe. Zweites Risiko ist das Testgeld; ohne es läuft alles außer dem Link auf der Urkunde. Drittes Risiko ist Zeit bei Nils, der am meisten zu tun hat: Darum hat er die wenigsten Texte und schreibt keine Abgabe.
+**Machbar: ja**, Muss und Soll bis 15:30. Das größte Risiko ist Percept-1 (Beta) zusammen mit der LiveKit-Einrichtung auf Nils' Laptop: Alles hängt daran, dass der Baum bis etwa 13:20 einen Satz spricht. Dagegen: Ubuntu ist schon getestet, die Sprech-Seite steht, der Auftrag für Plan B (Simulations-Skript) liegt fertig in Block 2 von Nils' Plan, das Rohvideo um 15:30 sichert die Abgabe. Zweites Risiko ist das Testgeld; ohne es läuft alles außer dem Link auf der Urkunde. Drittes Risiko ist Zeit bei Nils, der am meisten zu tun hat: Darum hat er die wenigsten Texte und schreibt keine Abgabe.
 
 ## Offen ❓
 

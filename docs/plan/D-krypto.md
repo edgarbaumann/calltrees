@@ -60,7 +60,7 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
   Ich bin D. Baue crypto/adoption.py genau nach docs/vertrag.md und crypto/README.md. Ändere nur crypto/. Lies die .env nie, gib nie Werte daraus aus. Code und Kommentare englisch.
   1. send_adoption(tree_id: int, amount: float, sponsor: str) -> str, normale Funktion (nicht async), fertig in unter 20 s. Fehler als Exception nach oben; der Server macht daraus "pending".
   2. Erst in der Funktion, nicht beim Import: .env aus dem Hauptordner laden (python-dotenv, Path(__file__).resolve().parent.parent / ".env"), FUJI_RPC_URL und FUJI_PRIVATE_KEY lesen. Fehlt einer: RuntimeError ohne Wert.
-  3. web3.py: Prüf zuerst die installierte Version (bei Nils 8.0.0). Die Namen hier stammen aus v7; fehlt einer, schlag in der installierten Bibliothek nach und sag mir, was du geändert hast. Web3.HTTPProvider(url, request_kwargs={"timeout": 8}). Ist chain_id nicht 43113: RuntimeError – nie im echten Netz senden.
+  3. web3.py: Prüf zuerst die installierte Version (bei Nils 8.0.0). Die Namen hier stammen aus v7; fehlt einer, schlag in der installierten Bibliothek nach und sag mir, was du geändert hast. Web3.HTTPProvider(url, request_kwargs={"timeout": 3}, exception_retry_configuration=None) – sonst wiederholt web3 bis zu 5-mal und ein Aufruf dauert über 40 s. Ist chain_id nicht 43113: RuntimeError – nie im echten Netz senden.
   4. Konto per w3.eth.account.from_key. Selbst-Überweisung an die eigene Adresse, Konstante VALUE_AVAX = 0.001.
   5. Eigene Funktion build_note(tree_id, amount, sponsor): "CallATree|tree:<id>|sponsor:<name>|eur:<amount>", amount mit :g. Im Namen "|" und Zeilenumbrüche entfernen, Klammern bleiben (Firmen kommen als "Anna (Acme GmbH)"). Notiz höchstens 200 Zeichen, sonst Namen kürzen. Ins data-Feld per Web3.to_hex(text=note).
   6. Nonce per get_transaction_count(address, "pending"); threading.Lock um Bauen und Senden.
@@ -139,7 +139,7 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 
 ### Block 7 · 15:25–15:55 · Kern-Check und Rohvideo (30 min)
 
-- **Was du tust:** Bei allen drei Durchläufen (15:30) den Link auf der Urkunde öffnen: Success, richtiger Baum und Name in der Notiz, von „adopt“ bis Link unter 25 s. Explorer-Tab offen lassen – Dean filmt ihn als Beweis.
+- **Was du tust:** Bei allen drei Durchläufen (15:30) den Link auf der Urkunde öffnen: Success, richtiger Baum und Name in der Notiz, von „adopt“ bis Link auf der Seite unter 25 s (der Server sendet im Hintergrund, die Seite lädt alle 2 s). Explorer-Tab offen lassen – Dean filmt ihn als Beweis.
 - **Geklappt, wenn:** 3 von 3 Links stimmen. **Melden:** Fehler sofort an Nils, mit Ursache.
 - **Plan B:** „pending“ statt Link → Notfallkarte 2 oder 5.
 - **Warten / Agenten:** auf den Kern-Check, solange Texte kürzen · ein Agent.
@@ -179,11 +179,11 @@ git status
 git ls-files "*.env*"
 git check-ignore -v .env
 git diff --cached --name-only
-git grep --untracked -n -I -E "[0-9a-fA-F]{64}" -- crypto docs/abgabe.md
-git grep --untracked -n -I -i "private_key" -- crypto docs/abgabe.md
+git grep --untracked -l -I -E "[0-9a-fA-F]{64}" -- crypto docs/abgabe.md
+git grep --untracked -l -I -i "private_key" -- crypto docs/abgabe.md
 ```
 
-Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` · (4) nach `git add` nur `crypto/` und `docs/abgabe.md` · (5) keine Treffer außer Hashes in `snowtrace.io/tx/0x…`-Links · (6) nur Zeilen, die den Namen lesen (`os.getenv("FUJI_PRIVATE_KEY")`), nie mit Wert. Sonst: nicht pushen, Nils holen.
+Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` · (4) nach `git add` nur `crypto/` und `docs/abgabe.md` · (5) keine Dateinamen, außer Dateien mit `snowtrace.io/tx/0x…`-Links (die Befehle zeigen bewusst nur Dateinamen; dann die Datei selbst ansehen: nur Links?) · (6) nur Zeilen, die den Namen lesen (`os.getenv("FUJI_PRIVATE_KEY")`), nie mit Wert. Sonst: nicht pushen, Nils holen.
 
 ## Abgabe-Prüfliste
 
@@ -216,7 +216,7 @@ Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` 
 ## Annahmen
 
 - ✅ RPC, Chain-ID 43113, Link-Form `testnet.snowtrace.io/tx/<hash>`, Faucet (Login, 0,5 AVAX, 1× je 24 h, Deckel 40), Gas etwa 21.342 – geprüft 18.12.2026.
-- ✅ Server fängt jeden Krypto-Fehler ab, speichert „pending“, wartet höchstens 25 s (`backend/main.py`).
+- ✅ Server speichert die Urkunde sofort, sendet im Hintergrund (eine Überweisung nach der anderen), fängt jeden Krypto-Fehler ab und trägt den Link nach (`backend/main.py`).
 - ✅ Abgabe: GitHub-Login, öffentliches Repo, sieben Fragen plus 5–6 KI-Zusatzfragen (`hackathon-kontext.md`).
 - ✅ Wallet auf Nils' Laptop angelegt, Schlüssel nur in seiner `.env`, Kontostand 12:50 noch 0. Bei Nils web3 8.0.0 in Ubuntu (WSL), getestet. Nils gibt dir den Schlüssel direkt nach der 13:00-Abstimmung.
 - ⚠️ Firmen-Patenschaft ist Soll: Der Server übergibt `sponsor` als „Name (Firma)“, der Vertrag bleibt gleich.

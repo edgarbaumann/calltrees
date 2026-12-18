@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Talk to a tree – Call a Tree</title>
-  <!-- Starter pack: connection logic (role A). Role C may restyle, but keep fetch('/api/token') and the LiveKit calls. -->
+  <!-- Ownership: role A owns the <script> (connection logic), role C owns HTML and CSS. -->
   <style>
     :root { --bg:#f6f7f6; --fg:#1d2420; --muted:#5b665f; --card:#fff; --line:#d9dfdb; --accent:#2f7d4f; --on-accent:#fff; }
     @media (prefers-color-scheme: dark) {
@@ -52,54 +52,86 @@
 <script>
   const { Room, RoomEvent, Track } = LivekitClient;
   const $ = (id) => document.getElementById(id);
+  const NO_VOICE_LIMIT_MS = 20000; // no tree voice after 20 s: hang up and offer a retry
   let room = null;
   let facing = "environment"; // back camera first: point the phone at the tree
+  let voiceTimer = null;
+  let heard = false; // tree audio arrived
 
   function setStatus(text) { $("status").textContent = text; }
+  function setButtons(connected) {
+    $("start").disabled = connected; $("flip").disabled = !connected; $("stop").disabled = !connected;
+  }
+
+  async function hangUp(statusText) {
+    clearTimeout(voiceTimer);
+    const r = room; room = null;
+    if (r) { try { await r.disconnect(); } catch (e) { console.error(e); } }
+    $("preview").srcObject = null;
+    $("audio").replaceChildren();
+    setButtons(false);
+    if (statusText) setStatus(statusText);
+  }
 
   async function showCamera() {
-    const pub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+    const pub = room && room.localParticipant.getTrackPublication(Track.Source.Camera);
     if (pub && pub.track) pub.track.attach($("preview"));
+  }
+
+  async function startCamera() {
+    try {
+      await room.localParticipant.setCameraEnabled(true, { facingMode: facing });
+      await showCamera();
+      return true;
+    } catch (err) {
+      console.error(err);
+      return false; // keep talking without camera
+    }
   }
 
   $("start").onclick = async () => {
     $("start").disabled = true;
     setStatus("… Connecting");
     try {
-      const res = await fetch("/api/token");
+      const res = await fetch("/api/token", { signal: AbortSignal.timeout(4500) });
       if (!res.ok) throw new Error("token: " + res.status + " " + (await res.text()));
       const { server_url, participant_token } = await res.json();
       room = new Room();
+      heard = false;
       room.on(RoomEvent.TrackSubscribed, (track) => {
-        if (track.kind === "audio") $("audio").appendChild(track.attach());
+        if (track.kind !== "audio") return;
+        $("audio").appendChild(track.attach());
+        heard = true;
+        clearTimeout(voiceTimer);
+        setStatus("▶ The tree is talking – say where you are");
       });
-      room.on(RoomEvent.ParticipantConnected, () => setStatus("▶ The tree is listening – say where you are"));
-      room.on(RoomEvent.Disconnected, () => {
-        setStatus("■ Call ended");
-        $("start").disabled = false; $("flip").disabled = true; $("stop").disabled = true;
-      });
+      room.on(RoomEvent.Disconnected, () => { if (room) hangUp("■ Call ended"); });
       await room.connect(server_url, participant_token);
       await room.startAudio();
       await room.localParticipant.setMicrophoneEnabled(true);
-      await room.localParticipant.setCameraEnabled(true, { facingMode: facing });
-      await showCamera();
-      setStatus(room.remoteParticipants.size ? "▶ The tree is listening – say where you are" : "? Waiting for the tree to join…");
-      $("flip").disabled = false; $("stop").disabled = false;
+      const camera = await startCamera();
+      setButtons(true);
+      if (!heard) {
+        setStatus(camera ? "? Connected – waiting for the tree" : "? Connected without camera – waiting for the tree");
+        voiceTimer = setTimeout(() => { if (!heard) hangUp("■ The tree did not answer. Press “Start talking” to try again."); }, NO_VOICE_LIMIT_MS);
+      } else if (!camera) {
+        setStatus("▶ The tree is talking (no camera) – say where you are");
+      }
     } catch (err) {
       console.error(err);
-      setStatus("■ Could not connect: " + err.message);
-      $("start").disabled = false;
+      const reason = err.name === "TimeoutError" ? "server too slow" : err.message;
+      await hangUp("■ Could not connect: " + reason + ". Press “Start talking” to try again.");
     }
   };
 
   $("flip").onclick = async () => {
+    if (!room) return;
     facing = facing === "environment" ? "user" : "environment";
     await room.localParticipant.setCameraEnabled(false);
-    await room.localParticipant.setCameraEnabled(true, { facingMode: facing });
-    await showCamera();
+    await startCamera();
   };
 
-  $("stop").onclick = () => room && room.disconnect();
+  $("stop").onclick = () => hangUp("■ Call ended");
 </script>
 </body>
 </html>

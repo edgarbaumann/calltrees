@@ -11,8 +11,8 @@ Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/
 | Name | Wer baut | Bekommt | Gibt zurück |
 |---|---|---|---|
 | Werkzeug `find_tree` im Agenten → `POST /api/find_tree` | A | `{"address": "Argentinierstraße 20, Wien"}` (oder `{"lat": 48.196, "lon": 16.372}`) | Baum, siehe unten. Ohne Treffer oder bei Fehler: Demo-Baum mit `"demo": true`. Antwort in unter 5 s. |
-| Werkzeug `adopt` im Agenten → `POST /api/adopt` | A | `{"tree_id": 395521, "amount": 5, "sponsor": "Anna"}`, optional `"company": "Acme GmbH"` (Soll: Firmen-Patenschaft) | Erfolg: `{"ok": true, "tx_url": "https://testnet.snowtrace.io/tx/0x…", "certificate_id": 1}` · Krypto scheitert: `{"ok": false, "pending": true, "certificate_id": 1}` |
-| Krypto-Funktion `send_adoption(tree_id, amount, sponsor)` in `crypto/adoption.py` | B (3 Pers.) oder D (4 Pers.) | `tree_id: int`, `amount: float`, `sponsor: str` | Explorer-Link als Text. Fehler = Exception. Fertig in unter 20 s. |
+| Werkzeug `adopt` im Agenten → `POST /api/adopt` | A | `{"tree_id": 395521, "amount": 5, "sponsor": "Anna"}`, optional `"company": "Acme GmbH"` (Soll: Firmen-Patenschaft) | Antwort in unter 5 s. Link schon da: `{"ok": true, "tx_url": "https://testnet.snowtrace.io/tx/0x…", "certificate_id": 1}` · sonst: `{"ok": false, "pending": true, "certificate_id": 1}`. Die Urkunde steht sofort in `/api/state`; der Server sendet im Hintergrund weiter und trägt `tx_url` nach, sobald die Überweisung raus ist. `amount` 1–50, `sponsor` 1–60 Zeichen, sonst Fehler 422. Nur vom Laptop selbst, nicht über den Tunnel (403). |
+| Krypto-Funktion `send_adoption(tree_id, amount, sponsor)` in `crypto/adoption.py` | B (3 Pers.) oder D (4 Pers.) | `tree_id: int`, `amount: float`, `sponsor: str` | Explorer-Link als Text. Fehler = Exception. Fertig in unter 20 s (läuft im Hintergrund, eine Überweisung nach der anderen). |
 | `GET /api/state` | A | – | `{"current_tree": {Baum}, "adoptions": [{Urkunde}, …]}` |
 | `GET /api/token` | A | – | `{"server_url": "wss://…", "participant_token": "…", "room": "tree-1a2b3c4d"}`. Zugang zu einem neuen LiveKit-Raum für `web/talk.html`; der Agent tritt von selbst bei. Ohne LiveKit-Werte in `.env`: Fehler 503. |
 | `web/talk.html` | A (Logik), C (Aussehen) | – | Sprech-Seite: Kamera (zuerst Rückkamera) und Mikrofon an, Baum antworten hören. Braucht https oder localhost. |
@@ -70,7 +70,8 @@ Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/
 
 ## Grenzen
 
-- Werkzeug-Aufruf höchstens 55 s (Percept-1), unser Ziel unter 5 s; `adopt` bis 25 s.
+- Werkzeug-Aufruf höchstens 55 s (Percept-1); bei uns antworten beide Werkzeuge in unter 5 s. Die Bestätigung im Testnetz läuft im Hintergrund.
+- `POST /api/find_tree` und `POST /api/adopt` nur vom Laptop selbst (Agent, `check.py`); über den Tunnel Fehler 403. `GET /api/token` höchstens 60-mal je Stunde (429).
 - Antwort eines Werkzeugs höchstens etwa 14 KB.
 - Percept-1 versteht und spricht nur Englisch.
 - Quellenangabe auf jeder Ansicht: „Data: City of Vienna – data.wien.gv.at (CC BY 4.0)“.

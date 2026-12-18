@@ -6,11 +6,13 @@ Tools call our own server (backend/main.py), which must be running.
 
 Start (from the repo root, .env filled in by A):
     python backend/agent.py dev
-Test: https://agents-playground.livekit.io  (connect to our LiveKit project, camera + mic on)
+Test: http://localhost:8000/talk.html (or the Agent Console in LiveKit Cloud). Never `console` mode.
+Do not enable video_input and do not add stt/tts/vad: Percept-1 subscribes to camera and mic itself.
 Docs: https://percept.mazed.ai/#quickstart  ·  https://percept.mazed.ai/#guide-tools
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -26,6 +28,7 @@ SERVER_URL = os.getenv("SERVER_URL", "http://127.0.0.1:8000")
 VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie", fixed per session
 INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
+TOOL_LIMIT_S = 4.8  # every tool answers in < 5 s (the server caps find_tree at 4.5 s, adopt at 4 s)
 GREETING = (
     "Greet the visitor in one or two short sentences as a friendly Vienna street tree "
     "and ask where they are standing right now (street and house number)."
@@ -53,12 +56,9 @@ async def find_tree(address: str) -> dict:
         address: Street and house number in Vienna, for example "Argentinierstraße 20".
     """
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.post(f"{SERVER_URL}/api/find_tree", json={"address": address})
-            resp.raise_for_status()
-            return resp.json()
+        return await asyncio.wait_for(_post("/api/find_tree", {"address": address}), TOOL_LIMIT_S)
     except Exception as exc:
-        raise ToolError(f"Tree lookup failed: {exc}") from exc
+        raise ToolError(f"Tree lookup failed ({type(exc).__name__}). Ask the visitor to repeat the street.") from exc
 
 
 @function_tool
@@ -73,23 +73,25 @@ async def adopt(tree_id: int, amount: float, sponsor: str, company: str | None =
         sponsor: First name of the visitor.
         company: Optional. Company name, only if the visitor adopts on behalf of a company.
     """
+    payload = {"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company}
     try:
-        async with httpx.AsyncClient(timeout=40) as client:
-            resp = await client.post(
-                f"{SERVER_URL}/api/adopt",
-                json={"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company},
-            )
-            resp.raise_for_status()
-            return resp.json()
+        return await asyncio.wait_for(_post("/api/adopt", payload), TOOL_LIMIT_S)
     except Exception as exc:
-        raise ToolError(f"Adoption failed: {exc}") from exc
+        raise ToolError(f"Adoption failed ({type(exc).__name__}). Amount must be 1 to 50 euros.") from exc
+
+
+async def _post(path: str, payload: dict) -> dict:
+    async with httpx.AsyncClient(timeout=TOOL_LIMIT_S) as client:
+        resp = await client.post(f"{SERVER_URL}{path}", json=payload)
+        resp.raise_for_status()
+        return resp.json()
 
 
 server = AgentServer()
 
 
 # agent_name empty = the agent joins every new room of our LiveKit project automatically
-# (simplest for the Playground). Verify in the Playground; see docs/setup.md.
+# (web/talk.html creates a fresh room per visit via /api/token).
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()

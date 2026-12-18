@@ -10,35 +10,79 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
+import time
 import uuid
+from collections import deque
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend import trees
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-ADOPTIONS_FILE = Path(__file__).resolve().parent / "adoptions.json"  # gitignored
-CRYPTO_TIMEOUT_S = 25
+ADOPTIONS_FILE = Path(os.getenv("ADOPTIONS_FILE") or Path(__file__).resolve().parent / "adoptions.json")  # gitignored
+ADOPT_WAIT_S = 4.0  # the agent tool answers in < 5 s; the chain step goes on in the background
+CRYPTO_TIMEOUT_S = 60  # background limit for one testnet transaction
+TOKENS_PER_HOUR = 60  # LiveKit tokens per hour for the whole team (the tunnel link is public)
+TUNNEL_HEADERS = ("cf-connecting-ip", "cf-ray", "x-forwarded-for")  # set by cloudflared
 
 app = FastAPI(title="Call a Tree")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Read-only from other origins; POST only from this laptop (see _local_only).
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+
+STATE_LOCK = asyncio.Lock()  # certificate ids and the adoptions file
+CHAIN_LOCK = asyncio.Lock()  # one transaction at a time (same wallet, same nonce)
+BACKGROUND: set[asyncio.Task] = set()
+TOKEN_TIMES: deque[float] = deque()
 
 
 def _load_adoptions() -> list[dict]:
     try:
-        return json.loads(ADOPTIONS_FILE.read_text(encoding="utf-8"))
-    except Exception:
+        data = json.loads(ADOPTIONS_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         return []
+    except Exception as exc:
+        print(f"adoptions.json unreadable, starting empty ({type(exc).__name__})")
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _write_adoptions(text: str) -> None:
+    tmp = ADOPTIONS_FILE.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, ADOPTIONS_FILE)  # never leaves a half-written file
+
+
+async def _save_adoptions() -> None:
+    """Call while holding STATE_LOCK."""
+    text = json.dumps(STATE["adoptions"], ensure_ascii=False, indent=2)
+    try:
+        await asyncio.to_thread(_write_adoptions, text)
+    except Exception as exc:
+        print(f"adopt: could not save adoptions ({type(exc).__name__})")
+
+
+def _safe_error(exc: BaseException) -> str:
+    """Error text for the log without anything that looks like a key or hash."""
+    text = re.sub(r"(0x)?[0-9a-fA-F]{64}", "<hidden>", str(exc))
+    return f"{type(exc).__name__}: {text[:160]}"
+
+
+def _local_only(request: Request) -> None:
+    """Writes come only from the agent and check.py on this laptop, never through the tunnel."""
+    if any(h in request.headers for h in TUNNEL_HEADERS):
+        raise HTTPException(403, "Only the tree agent on this laptop may call this.")
 
 
 STATE: dict = {"current_tree": trees.DEMO_TREE, "adoptions": _load_adoptions()}
+TREES_SEEN: dict[int, dict] = {trees.DEMO_TREE["tree_id"]: trees.DEMO_TREE}
 
 
 class FindTreeIn(BaseModel):
@@ -48,10 +92,10 @@ class FindTreeIn(BaseModel):
 
 
 class AdoptIn(BaseModel):
-    tree_id: int
-    amount: float = 5
-    sponsor: str = "Anonymous"
-    company: str | None = None  # optional: company sponsorship (Soll), shown as impact proof
+    tree_id: int = Field(ge=1)
+    amount: float = Field(default=5, ge=1, le=50, allow_inf_nan=False)  # euros, play money
+    sponsor: str = Field(default="Anonymous", min_length=1, max_length=60)
+    company: str | None = Field(default=None, max_length=80)  # optional: company sponsorship (Soll)
 
 
 @app.get("/api/health")
@@ -60,51 +104,71 @@ def health() -> dict:
 
 
 @app.post("/api/find_tree")
-async def find_tree(body: FindTreeIn) -> dict:
+async def find_tree(body: FindTreeIn, request: Request) -> dict:
+    _local_only(request)
     tree = await trees.find_tree(body.address, body.lat, body.lon)
     STATE["current_tree"] = tree
+    if tree.get("tree_id"):
+        TREES_SEEN[tree["tree_id"]] = tree
     return tree
 
 
-@app.post("/api/adopt")
-async def adopt(body: AdoptIn) -> dict:
-    """Record an adoption and send it to the Fuji testnet via crypto/adoption.py.
-    If the crypto part is missing or fails, the adoption is stored as pending."""
-    certificate_id = len(STATE["adoptions"]) + 1
-    sponsor_label = f"{body.sponsor} ({body.company})" if body.company else body.sponsor
-    tx_url = None
+async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
+    """Runs in the background: one testnet transaction, then the certificate gets its link."""
     try:
         from crypto.adoption import send_adoption  # built by the crypto person (B or D)
 
-        tx_url = await asyncio.wait_for(
-            asyncio.to_thread(send_adoption, body.tree_id, body.amount, sponsor_label),
-            timeout=CRYPTO_TIMEOUT_S,
-        )
+        async with CHAIN_LOCK:
+            tx_url = await asyncio.wait_for(
+                asyncio.to_thread(send_adoption, entry["tree_id"], entry["amount"], sponsor_label),
+                timeout=CRYPTO_TIMEOUT_S,
+            )
     except Exception as exc:  # module missing, no test funds, timeout ...
-        print(f"adopt: blockchain step failed, stored as pending: {exc!r}")
-
-    tree = STATE["current_tree"] if STATE["current_tree"].get("tree_id") == body.tree_id else {}
-    entry = {
-        "certificate_id": certificate_id,
-        "tree_id": body.tree_id,
-        "species": tree.get("species"),
-        "street": tree.get("street"),
-        "lat": tree.get("lat"),
-        "lon": tree.get("lon"),
-        "sponsor": body.sponsor,
-        "company": body.company,
-        "amount": body.amount,
-        "tx_url": tx_url,
-        "time": datetime.now().strftime("%H:%M"),
-    }
-    STATE["adoptions"].append(entry)
-    try:
-        ADOPTIONS_FILE.write_text(json.dumps(STATE["adoptions"], ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception as exc:
-        print(f"adopt: could not save adoptions: {exc!r}")
-
+        print(f"adopt #{entry['certificate_id']}: blockchain step failed, stays pending ({_safe_error(exc)})")
+        return
     if tx_url:
-        return {"ok": True, "tx_url": tx_url, "certificate_id": certificate_id}
+        async with STATE_LOCK:
+            entry["tx_url"] = str(tx_url)
+            await _save_adoptions()
+        print(f"adopt #{entry['certificate_id']}: on the testnet")
+
+
+@app.post("/api/adopt")
+async def adopt(body: AdoptIn, request: Request) -> dict:
+    """Store the certificate at once, send it to the Fuji testnet in the background and wait
+    at most ADOPT_WAIT_S for the link. Without a link the answer is pending; the page shows
+    the link as soon as the transaction is sent."""
+    _local_only(request)
+    tree = TREES_SEEN.get(body.tree_id, {})
+    sponsor_label = f"{body.sponsor} ({body.company})" if body.company else body.sponsor
+    async with STATE_LOCK:
+        certificate_id = len(STATE["adoptions"]) + 1
+        entry = {
+            "certificate_id": certificate_id,
+            "tree_id": body.tree_id,
+            "species": tree.get("species"),
+            "street": tree.get("street"),
+            "lat": tree.get("lat"),
+            "lon": tree.get("lon"),
+            "sponsor": body.sponsor,
+            "company": body.company,
+            "amount": body.amount,
+            "tx_url": None,
+            "time": datetime.now().strftime("%H:%M"),
+        }
+        STATE["adoptions"].append(entry)
+        await _save_adoptions()
+
+    task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
+    BACKGROUND.add(task)
+    task.add_done_callback(BACKGROUND.discard)
+    try:
+        await asyncio.wait_for(asyncio.shield(task), timeout=ADOPT_WAIT_S)
+    except asyncio.TimeoutError:
+        pass
+
+    if entry["tx_url"]:
+        return {"ok": True, "tx_url": entry["tx_url"], "certificate_id": certificate_id}
     return {"ok": False, "pending": True, "certificate_id": certificate_id}
 
 
@@ -116,10 +180,17 @@ def state() -> dict:
 @app.get("/api/token")
 def token() -> dict:
     """LiveKit access for web/talk.html: a fresh room per visit; the agent joins automatically
-    (agent_name is empty in backend/agent.py). Needs LIVEKIT_* in .env."""
+    (agent_name is empty in backend/agent.py). Needs LIVEKIT_* in .env.
+    Limited to TOKENS_PER_HOUR, because every token can start a paid Percept-1 session."""
     url, key, secret = (os.getenv(n) for n in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"))
     if not (url and key and secret):
         raise HTTPException(503, "LiveKit is not configured on this laptop (.env)")
+    now = time.monotonic()
+    while TOKEN_TIMES and now - TOKEN_TIMES[0] > 3600:
+        TOKEN_TIMES.popleft()
+    if len(TOKEN_TIMES) >= TOKENS_PER_HOUR:
+        raise HTTPException(429, "Too many calls this hour. Ask Nils to restart the server.")
+    TOKEN_TIMES.append(now)
     from livekit import api  # imported here so the server also starts without livekit-api
 
     room = f"tree-{uuid.uuid4().hex[:8]}"

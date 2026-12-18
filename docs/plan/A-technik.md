@@ -260,10 +260,10 @@ Kann-Funktion Firmen-Paket, Vertrag zuerst:
 Geheimnis-Prüfung. Führe genau diese Befehle in PowerShell (Windows) aus und zeig die vollständige Ausgabe. Lies .env nicht.
 git status --short
 git ls-files | findstr /I ".env cloudflared adoptions"
-git grep -nIE "mzd_|PRIVATE_KEY=.|API_SECRET=.|API_KEY=." $(git rev-list --all) -- . ":(exclude)docs/plan"
+git grep -lIE "mzd_|PRIVATE_KEY=.|API_SECRET=.|API_KEY=." $(git rev-list --all) -- . ":(exclude)docs/plan"
 Erwartet: die zweite Zeile zeigt nur .env.example, die dritte zeigt nichts.
 (docs/plan ist ausgenommen, weil dieser Plan den Suchbefehl selbst enthält; ohne Ausnahme gäbe es Fehlalarm.)
-Bei jedem anderen Treffer: STOPP, nichts pushen, mir Datei und Zeile nennen, nie den Wert.
+Bei jedem anderen Treffer: STOPP, nichts pushen, mir Commit und Datei nennen (der Befehl zeigt bewusst nur Dateinamen), nie den Wert.
 ```
 **Ersatz-Laptop-Probe mit Dean:** Dean hat `.venv` und `pip install -r requirements.txt` schon 14:00–14:30 vorbereitet (C-Plan). Du gibst ihm deine `.env` persönlich (USB-Stick oder selbst eintippen), nie über den Chat. Dann stoppst du deinen Agenten (U3, `Strg+C`), sonst teilen sich zwei Agenten die Gespräche. Dean startet Server und Agent und spricht unter http://localhost:8000/talk.html. Danach stoppt Dean, du startest U3 neu.
 - **Geklappt, wenn:** der Baum auf Deans Laptop antwortet und die Prüfung sauber ist.
@@ -298,12 +298,12 @@ Laut Code liest der Agent `instructions.md` bei jedem neuen Gespräch neu ⚠️
 | `find_tree` (Agent → Server) | Agent 10 s; Server gesamt 4,5 s ✅ (Commit 5e30e71) | unter 5 s ✅ | jetzt Demo-Baum (Esche Argentinierstraße, `demo: true`); ab Block 6 erst Baum aus `stage_trees.json` |
 | Nominatim (Adresse) | 4 s | ~1 s ✅ | → Tabelle oder Demo-Baum |
 | Baumkataster | 4 s, Umkreis 150 m, dann 500 m | 0,8–1,3 s gesamt ✅ | → Tabelle oder Demo-Baum |
-| `adopt` (Agent → Server) | Agent 40 s; Server wartet 25 s auf Krypto | unter 20 s | `{"ok": false, "pending": true, "certificate_id": n}`, Urkunde ohne Link |
+| `adopt` (Agent → Server) | Agent 4,8 s; Server wartet 4 s, Überweisung läuft im Hintergrund weiter (bis 60 s) ✅ | unter 5 s | `{"ok": false, "pending": true, "certificate_id": n}`, Link erscheint später auf der Urkunde |
 | `send_adoption` (Edgar) | 20 s, Quittung höchstens 15 s | | Fehler → `pending` |
 | `GET /api/state` | lokal, sofort | | – |
 | `GET /api/token` | lokal, sofort | | 503, wenn LiveKit-Werte in `.env` fehlen ✅ |
 | `report_damage` (Kann) | 5 s, nur speichern | | `{"ok": true, "report_id": n}` |
-| `adopt_package` (Kann) | 10 s Suche + 25 s Krypto | | Ersatzliste, Krypto → `pending` |
+| `adopt_package` (Kann) | 4,5 s Suche, Krypto im Hintergrund wie `adopt` | | Ersatzliste, Krypto → `pending` |
 | Grenze Percept-1 | 55 s je Werkzeug, Antwort höchstens 14 KB ✅ | | Fehler → der Baum entschuldigt sich |
 
 **Geprüfte Datenquellen**

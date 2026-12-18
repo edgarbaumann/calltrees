@@ -9,6 +9,7 @@ Frag zu Beginn, welche Rolle ich habe (A, B, C oder D) und ob wir 3 oder 4 Perso
 - B Stimme: agent/ – bei 3 Personen zusätzlich crypto/
 - C Bühne: web/, README.md, docs/pitch.md – bei 3 Personen zusätzlich docs/abgabe.md
 - D Krypto und Abgabe (nur bei 4 Personen): crypto/, docs/abgabe.md
+- Ausnahme web/talk.html: Das <script> (Verbindung) gehört A, HTML und CSS gehören C.
 
 Ändere NIE Dateien außerhalb meines Bereichs. Brauchst du dort etwas, schreib mir einen kurzen Text für die zuständige Person.
 Mein Tagesplan steht in docs/plan/ (A-technik.md, B-stimme.md, C-buehne.md, D-krypto.md; Überblick für alle: 00-gesamt.md). Lies meine Datei und führe mich Schritt für Schritt durch: immer nur den nächsten Block. Die Pläne ändert nur A.
@@ -18,7 +19,7 @@ docs/vertrag.md ist verbindlich: Werkzeug-Namen, Feldnamen und Adressen genau so
 Bei Konflikt: Absicht beider Seiten behalten; bei fremden Dateien deren Fassung nehmen. Danach melden.
 Verboten: git push --force, git reset --hard, fremde Dateien löschen, Branches anlegen, Pakete außerhalb von .venv installieren.
 Schlüssel nur in .env (liegt nie im Repo). Nie Schlüssel in Code, Log, Chat oder Prompt. Lies .env nie vor und gib keine Werte daraus aus.
-Jeder Aufruf nach außen (Baumdaten, Adresssuche, Testnetz) hat ein Zeitlimit und eine Ersatzantwort. `find_tree` antwortet in unter 5 Sekunden, `adopt` in höchstens 25 Sekunden (siehe docs/vertrag.md).
+Jeder Aufruf nach außen (Baumdaten, Adresssuche, Testnetz) hat ein Zeitlimit und eine Ersatzantwort. Beide Werkzeuge des Agenten antworten in unter 5 Sekunden; die Bestätigung im Testnetz läuft im Hintergrund.
 Kleinster Schritt, der sichtbar läuft. Nach jeder Änderung im Browser oder mit dem Prüfbefehl prüfen.
 Prüfbefehl je Rolle: steht in docs/setup.md. Vor jedem Teilen ausführen und mir Befehl und Ausgabe zeigen.
 Bei einem Fehler erst die Ursache in zwei Sätzen erklären, dann beheben.
