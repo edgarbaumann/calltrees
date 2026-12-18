@@ -320,6 +320,18 @@ def _street_index() -> tuple[dict[str, int], dict[str, int], list[str]]:
     return exact, phonetic, names
 
 
+def _contained_street(street_only: str, names: list[str]) -> str | None:
+    """Prefer a register name that contains the heard street, e.g. Kriemhildplatz
+    -> Parkanlage Kriemhildplatz, instead of a shorter lookalike like Kreilplatz."""
+    heard = _compact(street_only)
+    if len(heard) < 8:
+        return None
+    hits = [name for name in names if heard in _compact(name)]
+    if not hits:
+        return None
+    return min(hits, key=lambda name: (len(_compact(name)), name))
+
+
 def suggest_streets(address: str, limit: int = 3) -> list[str]:
     """Return closest real Vienna street names from the local register."""
     exact, phonetic, names = _street_index()
@@ -328,6 +340,9 @@ def suggest_streets(address: str, limit: int = 3) -> list[str]:
     cleaned = re.sub(r"\s+\d+[a-z]?.*$", "", normalize_address(address)).split(",")[0].strip()
     if not cleaned:
         return []
+    contained = _contained_street(cleaned, names)
+    if contained:
+        return [contained]
     matches = difflib.get_close_matches(cleaned, names, n=limit, cutoff=0.6)
     if matches:
         return matches
@@ -353,6 +368,10 @@ def _local_street_tree(address: str) -> dict | None:
     street_idx = exact.get(_compact(street_only))
     if street_idx is None:
         street_idx = phonetic.get(_phonetic_key(street_only))
+    if street_idx is None:
+        contained = _contained_street(street_only, names)
+        if contained:
+            street_idx = exact.get(_compact(contained))
     if street_idx is None:
         close = difflib.get_close_matches(street_only, names, n=1, cutoff=0.82)
         if close:
