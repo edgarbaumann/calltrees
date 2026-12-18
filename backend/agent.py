@@ -1,6 +1,6 @@
 """Call a Tree – Percept-1 voice + vision agent (role A).
 
-Percept-1 (Mazed) listens, talks and sees the user's camera through LiveKit. English only.
+Percept-1 (Mazed) listens, talks and sees the user's camera through LiveKit. The tree speaks German.
 The tree's personality lives in agent/instructions.md (role B) and is loaded at start.
 Tools call our own server (backend/main.py), which must be running.
 
@@ -34,7 +34,10 @@ INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
 TOOL_LIMIT_S = 4.8
 WEB_LIMIT_S = 3.0
-GREETING = "In English, greet the caller as a Vienna tree and ask for a street and number or landmark."
+GREETING = (
+    "Sprich nur Deutsch. Sag genau diesen Satz und sonst nichts: "
+    "Hallo, ich bin ein Straßenbaum in Wien. Sag mir Straße und Hausnummer."
+)
 
 
 def load_instructions() -> str:
@@ -272,14 +275,18 @@ async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str
             raise ValueError("Wrong tree")
     except Exception as exc:
         print(f"Selected tree unavailable ({type(exc).__name__})", flush=True)
-        return instructions, "In English, say the selected tree couldn't be loaded and ask for a Vienna location."
+        return instructions, (
+            "Sprich nur Deutsch. Sag, dass der gewählte Baum gerade nicht geladen werden konnte, "
+            "und frag nach einer Straße in Wien."
+        )
     state.tree_id = tree["tree_id"]
     facts = {key: tree[key] for key in ("tree_id", "species", "street", "district", "planted",
                                        "height", "crown", "trunk_cm") if tree.get(key) is not None}
     instructions += "\nSelected tree for this call (register data): " + json.dumps(facts, ensure_ascii=False)
     return instructions, (
-        "In English, introduce yourself as the selected tree in one short sentence. "
-        "Use your species, street and planting year where known. Do not ask for a location."
+        "Sprich nur Deutsch. Stelle dich in einem kurzen Satz als dieser Baum vor. "
+        "Nenne die deutsche Art, die Straße und das Pflanzjahr, wenn sie bekannt sind. "
+        "Frag nicht nach dem Ort."
     )
 
 
@@ -294,6 +301,14 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         userdata=state,
         llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=load_keyterms() or None),
+        # Short noises must not count as a turn, or the tree waits and answers late.
+        min_endpointing_delay=0.35,
+        max_endpointing_delay=1.0,
+        min_interruption_duration=1.2,
+        min_interruption_words=3,
+        resume_false_interruption=True,
+        false_interruption_timeout=0.6,
+        user_away_timeout=12.0,
     )
     released = False
 

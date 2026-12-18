@@ -95,7 +95,7 @@ class Calls(unittest.IsolatedAsyncioTestCase):
             self.assertIn("2013", a[0])
             self.assertNotIn("Hibiscus", a[0])
             self.assertIn("Hibiscus", b[0])
-            self.assertIn("Do not ask for a location", b[1])
+            self.assertIn("Frag nicht nach dem Ort", b[1])
             self.assertEqual(generic[1], agent.GREETING)
             self.assertEqual([s.tree_id for s in states], [303658, 395521, None])
             ctx = SimpleNamespace(userdata=states[0])
@@ -110,7 +110,7 @@ class Calls(unittest.IsolatedAsyncioTestCase):
         with patch.object(agent, "_post", return_value=trees.tree_by_id(303658)):
             instructions, greeting = await agent.call_instructions(room({"tree_id": "395521"}), state)
             self.assertNotIn("Ginkgo", instructions)
-            self.assertIn("couldn't be loaded", greeting)
+            self.assertIn("nicht geladen", greeting)
             self.assertIsNone(state.tree_id)
 
     async def test_background_confirmation(self):
@@ -156,5 +156,5 @@ class Calls(unittest.IsolatedAsyncioTestCase):
         schemas = {s["name"]: list(s["parameters"]["properties"]) for s in tool_schemas(tools)}
         self.assertEqual(schemas["find_tree"], ["address"])
         self.assertEqual(schemas["adopt"], ["tree_id", "amount", "sponsor", "company"])
-        self.assertIn("Speak only English", agent.load_instructions())
-        self.assertIn("English", agent.GREETING)
+        self.assertIn("Every word you speak is German", agent.load_instructions())
+        self.assertIn("Sprich nur Deutsch", agent.GREETING)
