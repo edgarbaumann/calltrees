@@ -134,7 +134,7 @@ function species(raw = "") {
 }
 
 const hasPoint = obj => Number.isFinite(obj?.lat) && Number.isFinite(obj?.lon);
-const point = obj => [obj.lat, obj.lon];
+const lngLat = obj => [obj.lon, obj.lat];
 
 function renderTree(t) {
   $("tree-label").textContent = selectedTree ? "Selected tree" : t?.demo ? "Demo tree" : "Current tree";
@@ -229,12 +229,54 @@ function renderCertificates(list) {
     }
   }
   impact.append(el("p", "The blockchain records the payment, tree number and time. The tree’s condition is unknown.", "hint"));
+
+  const inlineCerts = $("inline-certs");
+  const summary = $("inline-certs-summary");
+  if (inlineCerts) {
+    inlineCerts.replaceChildren();
+    if (summary) {
+      if (list.length) {
+        const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+        summary.textContent = list.length + (list.length === 1 ? " certificate · €" : " certificates · €") + +total.toFixed(2);
+        summary.hidden = false;
+      } else {
+        summary.hidden = true;
+      }
+    }
+    if (!list.length) {
+      const empty = el("li", null, "empty-compact");
+      empty.append(el("strong", "No adoptions yet"), el("span", "Say “I’d like to adopt you” during a call to mint a public Fuji proof."));
+      inlineCerts.append(empty);
+    } else {
+      for (const a of list.slice(-3).reverse()) {
+        const item = el("li", null, "certificate");
+        const isRoad = a.kind === "pothole";
+        const details = el("div");
+        const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
+        const type = isRoad ? "Rough road" : species(a.species).common;
+        details.append(
+          el("small", "#" + a.certificate_id + (a.time ? " · " + a.time : "")),
+          el("strong", sponsor),
+          el("span", [type, a.street].filter(Boolean).join(" · "))
+        );
+        const amount = el("div");
+        amount.append(el("strong", "€" + a.amount), proof(a));
+        item.append(details, amount);
+        if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
+        inlineCerts.append(item);
+      }
+    }
+  }
 }
 
 function renderLog(t, list, hole) {
   const log = $("agent");
+  const inlineLog = $("inline-agent");
   log.replaceChildren();
+  if (inlineLog) inlineLog.replaceChildren();
+  const items = [];
   function step(label, text, adoption) {
+    items.push({ label, text, adoption });
     const li = el("li");
     li.append(el("strong", label), document.createTextNode(text));
     if (adoption) li.append(" ", proof(adoption));
@@ -243,22 +285,291 @@ function renderLog(t, list, hole) {
   if (t?.address) step("Heard address", t.address);
   if (t) step("Vienna tree register", t.demo ? "Using a demo tree." : [species(t.species).common, t.street].filter(Boolean).join(" · "));
   if (hole) step(hole.demo ? "Example rough road" : "OpenStreetMap rough road", hole.street || "Unnamed street");
-  for (const a of list.slice(-3).reverse()) step("Certificate #" + a.certificate_id, "Sponsored by " + a.sponsor + ". ", a);
+  for (const a of list.slice(-3).reverse()) step("Certificate #" + a.certificate_id, "Sponsored by " + a.sponsor + ".", a);
   if (!log.children.length) step("Waiting for a call", "Lookups and adoptions will appear here.");
+  if (inlineLog) {
+    for (const s of items.slice(0, 4)) {
+      const li = el("li");
+      li.append(el("strong", s.label));
+      const body = el("span", s.text);
+      if (s.adoption) body.append(" ", proof(s.adoption));
+      li.append(body);
+      inlineLog.append(li);
+    }
+  }
 }
 
 // The profile and certificates work independently of the map CDN and tile service.
-let map, treeMarker, markers, currentPoint;
+let map, mapReady = false, hoverPopup, treeMarker, currentPoint;
+let overlayMarkers = [];
+let is3D = true;
+let THREE = null;
+const renderedTreeItems = new Map();
+let lastTreesGeoJSON = { type: "FeatureCollection", features: [] };
+const threeState = {
+  visible: true,
+  lngLat: null,
+  treeKey: null,
+  scene: null,
+  camera: null,
+  renderer: null,
+  treeGroup: null,
+  canopyGroup: null,
+  ringMesh: null,
+  layerAdded: false
+};
 const mapStage = document.querySelector(".map-stage");
 const mapDialog = $("large-map");
-const vienna = [48.2082, 16.3738];
+const vienna = [16.3738, 48.2082];
+const DEFAULT_PITCH = 58;
+const DEFAULT_BEARING = -22;
+
+function parseMetricMeters(raw, fallback) {
+  const nums = String(raw || "").match(/\d+(?:[.,]\d+)?/g);
+  if (!nums || !nums.length) return fallback;
+  const vals = nums.map(n => Number(n.replace(",", "."))).filter(Number.isFinite);
+  if (!vals.length) return fallback;
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+function treePalette(genus) {
+  if (genus === "Ginkgo") return [0xc28a1d, 0xdba531, 0xebc254];
+  if (["Prunus", "Magnolia", "Hibiscus", "Malus"].includes(genus)) return [0x2a764b, 0x459966, 0xe29fb2];
+  if (genus === "Acer") return [0x1d643d, 0x36854d, 0x64ad57];
+  return [0x165235, 0x28784c, 0x489e62];
+}
+
+function disposeObject(obj) {
+  if (!obj) return;
+  obj.traverse(child => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+      else child.material.dispose();
+    }
+  });
+}
+
+function buildThreeTree(t) {
+  if (!THREE || !threeState.scene) return;
+  if (threeState.treeGroup) {
+    threeState.scene.remove(threeState.treeGroup);
+    disposeObject(threeState.treeGroup);
+    threeState.treeGroup = null;
+    threeState.canopyGroup = null;
+    threeState.ringMesh = null;
+  }
+  if (!hasPoint(t)) return;
+
+  const sp = species(t.species);
+  const colors = treePalette(sp.genus);
+  const rawHeight = parseMetricMeters(t.height, 8);
+  const rawCrown = parseMetricMeters(t.crown, 4);
+  const totalHeight = Math.max(7.5, Math.min(26, rawHeight * 1.15 + 3.2));
+  const crownRadius = Math.max(2.7, Math.min(9.5, rawCrown * 0.72 + 1.4));
+  const trunkRadius = Number.isFinite(t.trunk_cm)
+    ? Math.max(0.32, Math.min(1.05, (t.trunk_cm / 100 / Math.PI) * 2.2))
+    : Math.max(0.36, crownRadius * 0.14);
+  const trunkHeight = totalHeight * 0.48;
+
+  const group = new THREE.Group();
+
+  // Warm golden ground beacon ring + soft glow disc
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xf9bc41, transparent: true, opacity: 0.85, side: THREE.DoubleSide
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(crownRadius * 0.78, crownRadius * 1.06, 40), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.22;
+  group.add(ring);
+
+  const discMat = new THREE.MeshBasicMaterial({
+    color: 0xf9bc41, transparent: true, opacity: 0.22, side: THREE.DoubleSide
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(crownRadius * 0.78, 36), discMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.16;
+  group.add(disc);
+
+  // Sculpted trunk + root flare + two primary branches
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3e28, roughness: 0.92, metalness: 0.02, flatShading: true, side: THREE.DoubleSide
+  });
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(trunkRadius * 0.62, trunkRadius * 1.28, trunkHeight, 10),
+    barkMat
+  );
+  trunk.position.y = trunkHeight / 2;
+  group.add(trunk);
+
+  const limbGeo = new THREE.CylinderGeometry(trunkRadius * 0.28, trunkRadius * 0.48, trunkHeight * 0.45, 7);
+  const limb1 = new THREE.Mesh(limbGeo, barkMat);
+  limb1.position.set(trunkRadius * 0.9, trunkHeight * 0.82, trunkRadius * 0.3);
+  limb1.rotation.z = -0.48;
+  group.add(limb1);
+
+  const limb2 = new THREE.Mesh(limbGeo, barkMat);
+  limb2.position.set(-trunkRadius * 0.8, trunkHeight * 0.78, -trunkRadius * 0.4);
+  limb2.rotation.z = 0.44;
+  limb2.rotation.x = -0.25;
+  group.add(limb2);
+
+  // Layered botanical canopy (handcrafted architectural low-poly aesthetic)
+  const canopy = new THREE.Group();
+  canopy.position.y = trunkHeight;
+  const lobes = [
+    { x: 0, y: crownRadius * 0.68, z: 0, r: crownRadius * 0.92, c: colors[1], sy: 1.04 },
+    { x: crownRadius * 0.48, y: crownRadius * 0.36, z: crownRadius * 0.26, r: crownRadius * 0.66, c: colors[0], sy: 0.94 },
+    { x: -crownRadius * 0.5, y: crownRadius * 0.42, z: crownRadius * 0.2, r: crownRadius * 0.64, c: colors[2], sy: 0.96 },
+    { x: crownRadius * 0.14, y: crownRadius * 0.32, z: -crownRadius * 0.5, r: crownRadius * 0.62, c: colors[0], sy: 0.92 },
+    { x: -crownRadius * 0.12, y: crownRadius * 1.12, z: -crownRadius * 0.08, r: crownRadius * 0.58, c: colors[2], sy: 0.98 }
+  ];
+  for (const lobe of lobes) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: lobe.c, roughness: 0.78, metalness: 0.02, flatShading: true, side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(lobe.r, 1), mat);
+    mesh.position.set(lobe.x, lobe.y, lobe.z);
+    mesh.scale.set(1, lobe.sy, 1);
+    canopy.add(mesh);
+  }
+  group.add(canopy);
+
+  threeState.scene.add(group);
+  threeState.treeGroup = group;
+  threeState.canopyGroup = canopy;
+  threeState.ringMesh = ring;
+}
+
+function updateThreeTree(t) {
+  if (!hasPoint(t)) {
+    threeState.lngLat = null;
+    threeState.treeKey = null;
+    if (threeState.treeGroup && threeState.scene) {
+      threeState.scene.remove(threeState.treeGroup);
+      disposeObject(threeState.treeGroup);
+      threeState.treeGroup = null;
+      threeState.canopyGroup = null;
+      threeState.ringMesh = null;
+    }
+    map?.triggerRepaint();
+    return;
+  }
+  threeState.lngLat = lngLat(t);
+  const nextKey = [t.tree_id, t.species, t.height, t.crown, t.trunk_cm].join("|");
+  if (nextKey !== threeState.treeKey) {
+    threeState.treeKey = nextKey;
+    buildThreeTree(t);
+  }
+  map?.triggerRepaint();
+}
+
+function attachThreeLayer() {
+  if (!map || !THREE || threeState.layerAdded) return;
+  const customLayer = {
+    id: "three-hero-tree",
+    type: "custom",
+    renderingMode: "3d",
+    onAdd(mapInstance, gl) {
+      threeState.camera = new THREE.Camera();
+      threeState.scene = new THREE.Scene();
+
+      const ambient = new THREE.AmbientLight(0xfff9ec, 1.35);
+      const sun = new THREE.DirectionalLight(0xfff6dd, 1.8);
+      sun.position.set(40, 90, 60);
+      const fill = new THREE.DirectionalLight(0xbbe0cc, 0.75);
+      fill.position.set(-50, 35, -40);
+      threeState.scene.add(ambient, sun, fill);
+
+      threeState.renderer = new THREE.WebGLRenderer({
+        canvas: mapInstance.getCanvas(),
+        context: gl,
+        antialias: true
+      });
+      threeState.renderer.autoClear = false;
+      threeState.treeKey = null;
+      updateThreeTree(displayedTree());
+    },
+    render(gl, args) {
+      if (!threeState.visible || !threeState.lngLat || !threeState.treeGroup) return;
+      const raw = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix) || args;
+      if (!raw) return;
+
+      const mc = maplibregl.MercatorCoordinate.fromLngLat(threeState.lngLat, 0);
+      const scale = mc.meterInMercatorCoordinateUnits();
+      const modelMatrix = new THREE.Matrix4()
+        .makeTranslation(mc.x, mc.y, mc.z)
+        .scale(new THREE.Vector3(scale, -scale, scale))
+        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+
+      threeState.camera.projectionMatrix = new THREE.Matrix4().fromArray(raw).multiply(modelMatrix);
+      threeState.renderer.resetState();
+      threeState.renderer.render(threeState.scene, threeState.camera);
+    }
+  };
+  try {
+    map.addLayer(customLayer);
+    threeState.layerAdded = true;
+  } catch (err) {
+    console.error("Three.js layer skipped:", err);
+  }
+}
+
+function showTip(coords, node) {
+  if (!map || !hoverPopup) return;
+  hoverPopup.setLngLat(coords).setDOMContent(node).addTo(map);
+}
+function hideTip() {
+  if (hoverPopup) hoverPopup.remove();
+}
+
+function applyExtrusionVisibility() {
+  if (!map || !mapReady) return;
+  const vis = is3D ? "visible" : "none";
+  const layers = map.getStyle()?.layers || [];
+  for (const layer of layers) {
+    if (layer.type === "fill-extrusion") {
+      try { map.setLayoutProperty(layer.id, "visibility", vis); } catch { /* ignore */ }
+    }
+  }
+}
+
+function syncModeButtons() {
+  const b2 = $("mode-2d"), b3 = $("mode-3d");
+  if (b2) b2.setAttribute("aria-pressed", String(!is3D));
+  if (b3) b3.setAttribute("aria-pressed", String(is3D));
+  mapStage.classList.toggle("is-2d", !is3D);
+}
+
+function setViewMode(enable3D, animate = true) {
+  is3D = !!enable3D;
+  threeState.visible = is3D;
+  syncModeButtons();
+  applyExtrusionVisibility();
+  if (!map) return;
+  movingByHand = true;
+  centering = true;
+  try {
+    const opts = {
+      pitch: is3D ? DEFAULT_PITCH : 0,
+      bearing: is3D ? (Math.abs(map.getBearing()) < 1 ? DEFAULT_BEARING : map.getBearing()) : 0,
+      duration: animate && !reduce ? 520 : 0
+    };
+    map.easeTo(opts);
+  } finally {
+    centering = false;
+  }
+  map.triggerRepaint();
+}
 
 // A map selection belongs to this page. The agent can keep updating its live tree.
 const displayedTree = () => selectedTree || state.current_tree;
-let indexWorker, visibleTrees, indexReady = false, viewRequest = 0, searchRequest = 0;
+let indexWorker, indexReady = false, viewRequest = 0, searchRequest = 0;
 let movingByHand = false, centering = false;
+let queryTimer = null, lastQueryAt = 0;
 function selectTree(tree, locate = false) {
   closeFinder();
+  hideTip();
   selectedTree = tree;
   const url = new URL(location.href);
   if (tree) url.searchParams.set("tree", tree.tree_id);
@@ -279,65 +590,151 @@ function selectTree(tree, locate = false) {
     movingByHand = false;
     focusOn(displayedTree());
   } else {
-    // Keep the user's zoom and only pan enough to clear the controls.
     revealSelection(!reduce);
   }
 }
 
 function revealSelection(animate) {
-  map.panInside(point(selectedTree), { paddingTopLeft: [44, 110], paddingBottomRight: [85, mapStage.clientWidth < 610 ? 130 : 95], animate });
+  if (!map || !hasPoint(selectedTree)) return;
+  const pt = map.project(lngLat(selectedTree));
+  const rect = map.getContainer().getBoundingClientRect();
+  const bottomPad = mapStage.clientWidth < 610 ? 130 : 95;
+  const clear = pt.x > 64 && pt.x < rect.width - 90 && pt.y > 110 && pt.y < rect.height - bottomPad;
+  if (!clear) {
+    map.easeTo({ center: lngLat(selectedTree), duration: animate ? 420 : 0 });
+  }
 }
 
 function queryMap() {
-  if (!indexReady || stage || !map.getZoom()) return;
-  const b = map.getBounds(), size = map.getSize();
+  if (!indexReady || stage || !map || !map.getZoom()) return;
+  lastQueryAt = performance.now();
+  const b = map.getBounds();
+  const rect = map.getContainer().getBoundingClientRect();
   indexWorker.postMessage({ type: "view", serial: ++viewRequest,
     bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
-    width: size.x, height: size.y, zoom: map.getZoom(),
+    width: rect.width || 600, height: rect.height || 400, zoom: map.getZoom(),
     touch: matchMedia("(pointer: coarse)").matches, selected: Number(displayedTree()?.tree_id) });
 }
 
+function scheduleQueryMap() {
+  if (!indexReady || stage || !map) return;
+  const wait = 110 - (performance.now() - lastQueryAt);
+  if (wait <= 0) {
+    clearTimeout(queryTimer);
+    queryTimer = null;
+    queryMap();
+  } else if (!queryTimer) {
+    queryTimer = setTimeout(() => {
+      queryTimer = null;
+      queryMap();
+    }, wait);
+  }
+}
+
 const countFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-function paintTrees(items) {
-  const adoptions = new Map((state.adoptions || []).filter(a => a.kind !== "pothole").map(a => [Number(a.tree_id), a]));
-  const fragment = [];
-  let anyAdopted = false;
-  for (const item of items) {
-    const group = item.count > 1;
-    const sponsored = !group && adoptions.get(item.tree_id);
-    const name = group ? item.count.toLocaleString("en-GB") + " trees" :
-      [species(item.species).common, item.street, "#" + item.tree_id].join(" · ");
-    const hint = group ? name + (item.ids.length ? " · Choose one" : " · Zoom in") :
-      name + (sponsored ? " · Adopted by " + sponsored.sponsor : "");
-    const size = item.count >= 100 ? 40 : 30;
-    const label = group ? countFormat.format(item.count).toLowerCase() : "";
-    const smallGroup = group && item.count < 10 && map.getZoom() >= 17;
-    const cls = (group ? " group" : "") + (smallGroup ? " few" : "") +
-      (sponsored ? " sponsored" : "") + (size === 40 ? " many" : "");
-    const badge = el("span", label);
-    if (smallGroup) badge.dataset.count = label;
-    const marker = L.marker(point(item), {
-      icon: L.divIcon({ className: "tree-choice" + cls, html: badge, iconSize: [size, size] }),
-      autoPanOnFocus: false, riseOnHover: true, riseOffset: 300
+function setupTreeLayers() {
+  if (!map || map.getSource("vienna-trees")) return;
+  map.addSource("vienna-trees", { type: "geojson", data: lastTreesGeoJSON });
+
+  map.addLayer({
+    id: "trees-points",
+    type: "circle",
+    source: "vienna-trees",
+    filter: ["!", ["get", "isGroup"]],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 4.5, 16, 7.5, 18, 10, 20, 12],
+      "circle-color": ["case", ["get", "sponsored"], "#9e621f", "#2f854d"],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": ["case", ["get", "sponsored"], "#fff6cc", "#ffffff"]
+    }
+  });
+
+  map.addLayer({
+    id: "trees-clusters",
+    type: "circle",
+    source: "vienna-trees",
+    filter: ["get", "isGroup"],
+    paint: {
+      "circle-radius": ["step", ["get", "count"], 13, 10, 15, 100, 19, 1000, 22],
+      "circle-color": "#146043",
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#ffffff"
+    }
+  });
+
+  map.addLayer({
+    id: "trees-cluster-labels",
+    type: "symbol",
+    source: "vienna-trees",
+    filter: ["get", "isGroup"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 12,
+      "text-font": ["Noto Sans Bold"],
+      "text-allow-overlap": true,
+      "text-ignore-placement": true
+    },
+    paint: {
+      "text-color": "#ffffff"
+    }
+  });
+
+  const interactiveLayers = ["trees-points", "trees-clusters"];
+  for (const layerId of interactiveLayers) {
+    map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; hideTip(); });
+    map.on("mousemove", layerId, e => {
+      const f = e.features?.[0];
+      if (!f) return;
+      showTip(f.geometry.coordinates, el("span", f.properties.hint || ""));
     });
-    marker.bindTooltip(el("span", hint), { direction: "top", offset: [0, -13] });
-    marker.on("add", () => marker.getElement().setAttribute("aria-label", hint));
-    marker.on("click", event => {
-      L.DomEvent.stopPropagation(event);
-      if (!group) return selectTree(item);
-      if (item.ids.length) {
+    map.on("click", layerId, e => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const item = renderedTreeItems.get(Number(f.properties.idx));
+      if (!item) return;
+      hideTip();
+      if (!(item.count > 1)) return selectTree(item);
+      if (item.ids && item.ids.length) {
         openFinder();
         indexWorker.postMessage({ type: "pick", ids: item.ids, serial: ++searchRequest });
       } else {
         movingByHand = true;
-        map.setView(point(item), Math.min(21, map.getZoom() + (map.getZoom() >= 18 ? 1 : 2)), { animate: false });
+        map.easeTo({
+          center: lngLat(item),
+          zoom: Math.min(20.5, map.getZoom() + (map.getZoom() >= 18 ? 1 : 2)),
+          duration: reduce ? 0 : 420
+        });
       }
     });
-    anyAdopted ||= !!sponsored;
-    fragment.push(marker);
   }
-  visibleTrees.clearLayers();
-  fragment.forEach(marker => marker.addTo(visibleTrees));
+}
+
+function paintTrees(items) {
+  const adoptions = new Map((state.adoptions || []).filter(a => a.kind !== "pothole").map(a => [Number(a.tree_id), a]));
+  renderedTreeItems.clear();
+  const features = [];
+  let anyAdopted = false;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const group = item.count > 1;
+    const sponsored = !group && adoptions.get(item.tree_id);
+    const name = group ? item.count.toLocaleString("en-GB") + " trees" :
+      [species(item.species).common, item.street, "#" + item.tree_id].join(" · ");
+    const hint = group ? name + (item.ids?.length ? " · Choose one" : " · Zoom in") :
+      name + (sponsored ? " · Adopted by " + sponsored.sponsor : "");
+    const label = group ? countFormat.format(item.count).toLowerCase() : "";
+    renderedTreeItems.set(i, item);
+    features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: lngLat(item) },
+      properties: { idx: i, isGroup: group, count: item.count || 1, label, sponsored: !!sponsored, hint }
+    });
+    anyAdopted ||= !!sponsored;
+  }
+  lastTreesGeoJSON = { type: "FeatureCollection", features };
+  const src = map && mapReady ? map.getSource("vienna-trees") : null;
+  if (src) src.setData(lastTreesGeoJSON);
   $("adopted-key").hidden = !anyAdopted;
   $("legend").hidden = !anyAdopted && $("road-key").hidden;
 }
@@ -374,29 +771,12 @@ function searchTrees() {
     $("tree-results").replaceChildren(el("p", !indexReady ? "Loading the register…" : "Enter at least two characters."));
     return;
   }
-  indexWorker.postMessage({ type: "search", serial, query, center: map.getCenter() });
+  const c = map ? map.getCenter() : { lat: 48.2082, lng: 16.3738 };
+  indexWorker.postMessage({ type: "search", serial, query, center: { lat: c.lat, lng: c.lng } });
 }
 
-function startExplorer() {
-  visibleTrees = L.layerGroup().addTo(map);
-  map.on("moveend resize", queryMap);
-  map.on("dragstart", () => { movingByHand = true; closeFinder(); });
-  map.on("zoomstart", () => { if (!centering) movingByHand = true; });
-  map.on("click", closeFinder);
-  $("follow-live").onclick = () => selectTree(null);
-  $("find-trees").onclick = openFinder;
-  $("close-finder").onclick = () => { closeFinder(); $("find-trees").focus({ preventScroll: true }); };
-  $("tree-query").oninput = searchTrees;
-  $("tree-finder").onkeydown = event => {
-    if (event.key === "Escape") { event.preventDefault(); $("close-finder").click(); }
-    if (event.target === $("tree-query") && event.key === "Enter") $("tree-results").querySelector("button")?.click();
-    if (event.target === $("tree-query") && event.key === "ArrowDown") $("tree-results").querySelector("button")?.focus();
-  };
-  $("all-vienna").onclick = () => {
-    movingByHand = true;
-    map.fitBounds([[48.12,16.18], [48.33,16.59]], { padding: [12, 12], animate: false });
-  };
-
+function bootTreeWorker() {
+  if (indexWorker || (stage && !params.has("tree"))) return;
   function unavailable() {
     indexReady = false;
     $("tree-message").textContent = "Tree register unavailable. Showing live locations only.";
@@ -412,7 +792,10 @@ function startExplorer() {
       if (data.type === "unavailable") return unavailable();
       if (data.type === "ready") {
         indexReady = true;
-        drawMap();
+        if (map && mapReady) {
+          drawMap();
+          queryMap();
+        }
         if (params.get("tree")) indexWorker.postMessage({ type: "pick", ids: [Number(params.get("tree"))], serial: 0 });
         if ($("tree-query").value) searchTrees();
       }
@@ -426,101 +809,152 @@ function startExplorer() {
   } catch { unavailable(); }
 }
 
-// One wheel handler for both layouts. Accumulate small trackpad events and
-// ignore inertial tails instead of turning every pixel into a full zoom level.
-function addWheelZoom() {
-  let total = 0, last = 0, lastStep = -Infinity;
-  let pageScrollUntil = 0;
-  document.addEventListener("wheel", event => {
-    if (!mapStage.contains(event.target) && !event.ctrlKey) pageScrollUntil = performance.now() + 160;
-  }, { passive: true });
-  mapStage.addEventListener("wheel", event => {
-    if (!event.deltaY || event.metaKey || !map.getZoom() || event.target.closest("#tree-finder")) return;
-    if (!mapDialog.open && !event.ctrlKey && performance.now() < pageScrollUntil) {
-      // A page scroll that crosses the map should remain a page scroll.
-      pageScrollUntil = performance.now() + 160;
-      return;
-    }
-    event.preventDefault();
-    const now = performance.now();
-    const unit = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? 120 : 1;
-    const dy = event.deltaY * unit;
-    if (now - last > 180 || total * dy < 0) total = 0;
-    last = now;
-    if (now - lastStep < 95 && Math.abs(dy) < 60) return;
-    total += dy;
-    const threshold = event.ctrlKey ? 9 : 52;
-    if (Math.abs(total) < threshold) return;
-    const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() - Math.sign(total)));
-    lastStep = now;
-    total = 0;
-    if (next === map.getZoom()) return;
+function startExplorer() {
+  map.on("move", scheduleQueryMap);
+  map.on("moveend", queryMap);
+  map.on("resize", queryMap);
+  map.on("dragstart", () => { movingByHand = true; closeFinder(); hideTip(); });
+  map.on("rotatestart", () => { if (!centering) movingByHand = true; closeFinder(); hideTip(); });
+  map.on("pitchstart", () => { if (!centering) movingByHand = true; });
+  map.on("zoomstart", () => { if (!centering) movingByHand = true; });
+  map.on("click", e => {
+    const hits = mapReady && map.getLayer("trees-points")
+      ? map.queryRenderedFeatures(e.point, { layers: ["trees-points", "trees-clusters"] })
+      : [];
+    if (!hits.length) { closeFinder(); hideTip(); }
+  });
+  $("follow-live").onclick = () => selectTree(null);
+  $("find-trees").onclick = openFinder;
+  $("close-finder").onclick = () => { closeFinder(); $("find-trees").focus({ preventScroll: true }); };
+  $("tree-query").oninput = searchTrees;
+  $("tree-finder").onkeydown = event => {
+    if (event.key === "Escape") { event.preventDefault(); $("close-finder").click(); }
+    if (event.target === $("tree-query") && event.key === "Enter") $("tree-results").querySelector("button")?.click();
+    if (event.target === $("tree-query") && event.key === "ArrowDown") $("tree-results").querySelector("button")?.focus();
+  };
+  $("all-vienna").onclick = () => {
     movingByHand = true;
-    map.stop();
-    map.setZoomAround(map.mouseEventToContainerPoint(event), next, { animate: false });
-  }, { passive: false });
+    map.fitBounds([[16.18, 48.12], [16.59, 48.33]], {
+      padding: 20, pitch: is3D ? 36 : 0, bearing: 0, duration: reduce ? 0 : 700
+    });
+  };
+  bootTreeWorker();
 }
 
 function showMapNotice(show) {
   $("map-note").hidden = !show;
   mapStage.classList.toggle("unavailable", show);
 }
-function initMap() {
-  if (!window.L || map) return;
-  map = L.map("map", {
-    zoomControl: false, scrollWheelZoom: false, attributionControl: false,
-    minZoom: 10, maxZoom: 21, zoomAnimation: false, bounceAtZoomLimits: false,
-    maxBounds: [[47.96, 15.94], [48.47, 16.82]], maxBoundsViscosity: 1
+
+async function initMap() {
+  if (!window.maplibregl || map) return;
+  try {
+    map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: vienna,
+      zoom: 15.8,
+      pitch: is3D ? DEFAULT_PITCH : 0,
+      bearing: is3D ? DEFAULT_BEARING : 0,
+      minZoom: 10,
+      maxZoom: 20.5,
+      maxPitch: 75,
+      dragRotate: true,
+      pitchWithRotate: true,
+      touchZoomRotate: true,
+      touchPitch: true,
+      attributionControl: false,
+      canvasContextAttributes: { antialias: true }
+    });
+  } catch (err) {
+    console.error("MapLibre init failed:", err);
+    showMapNotice(true);
+    return;
+  }
+
+  hoverPopup = new maplibregl.Popup({
+    closeButton: false, closeOnClick: false, offset: 18, className: "tree-tip"
   });
-  addWheelZoom();
-  L.control.attribution({ prefix: false }).addTo(map);
-  if (!stage) L.control.zoom({ position: "bottomright" }).addTo(map);
-  const attribution = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxNativeZoom: 19, maxZoom: 21, attribution
-  });
-  let deadline;
-  tiles.on("loading", () => {
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+  if (!stage) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+  syncModeButtons();
+
+  let deadline = setTimeout(() => { if (!mapReady) showMapNotice(true); }, 8000);
+  map.on("load", async () => {
     clearTimeout(deadline);
-    deadline = setTimeout(() => showMapNotice(true), 5500);
-  }).on("tileload", () => {
-    clearTimeout(deadline);
+    mapReady = true;
     showMapNotice(false);
-  }).on("load", () => {
-    clearTimeout(deadline);
-    showMapNotice(!$("map").querySelector(".leaflet-tile-loaded"));
-  }).addTo(map);
-  markers = L.layerGroup().addTo(map);
+    applyExtrusionVisibility();
+    setupTreeLayers();
+    queryMap();
+    try {
+      THREE = await import("three");
+      attachThreeLayer();
+    } catch (err) {
+      console.error("Three.js CDN unavailable – continuing with 3D buildings:", err);
+    }
+    drawMap();
+  });
+  map.on("error", () => {
+    if (!mapReady) showMapNotice(true);
+  });
   map.on("moveend", updateLegend);
+  map.on("pitchend", () => {
+    const tilted = map.getPitch() > 8;
+    if (tilted !== is3D) {
+      is3D = tilted;
+      threeState.visible = is3D;
+      syncModeButtons();
+      applyExtrusionVisibility();
+      map.triggerRepaint();
+    }
+  });
+
   if (!stage || params.has("tree")) startExplorer();
   drawMap();
-  new ResizeObserver(() => map.invalidateSize({ animate: false })).observe($("map"));
+  new ResizeObserver(() => map?.resize()).observe($("map"));
 }
 
 function focusOn(item) {
   if (!map) return;
-  const target = hasPoint(item) ? point(item) : vienna;
-  const zoom = hasPoint(item) ? (stage ? 17 : 18) : 13;
+  const target = hasPoint(item) ? lngLat(item) : vienna;
+  const zoom = hasPoint(item) ? (stage ? 17.5 : 18.0) : 13.5;
+  const pitch = is3D ? (hasPoint(item) ? 58 : 42) : 0;
+  const bearing = is3D ? (Math.abs(map.getBearing()) < 1 ? DEFAULT_BEARING : map.getBearing()) : 0;
   centering = true;
-  try { map.setView(target, zoom, { animate: false }); }
-  finally { centering = false; }
+  try {
+    if (reduce || !mapReady) map.jumpTo({ center: target, zoom, pitch, bearing });
+    else map.flyTo({ center: target, zoom, pitch, bearing, duration: 1050, essential: true });
+  } finally {
+    centering = false;
+  }
 }
 
 function updateLegend() {
-  const visible = item => hasPoint(item) && map.getBounds().contains(point(item));
+  if (!map) return;
+  const bounds = map.getBounds();
+  const visible = item => hasPoint(item) && bounds.contains(lngLat(item));
   const awayFromTree = item => item.tree_id !== displayedTree()?.tree_id;
   if (!indexReady || stage) $("adopted-key").hidden = !(state.adoptions || []).some(a => visible(a) && awayFromTree(a));
   $("road-key").hidden = !visible(road);
   $("legend").hidden = $("adopted-key").hidden && $("road-key").hidden;
 }
 
+function clearOverlayMarkers() {
+  for (const m of overlayMarkers) m.remove();
+  overlayMarkers = [];
+}
+
 function drawMap() {
   if (!map) return;
   const t = displayedTree();
-  const key = hasPoint(t) ? point(t).join() : "city";
+  const key = hasPoint(t) ? lngLat(t).join() : "city";
   if (key !== currentPoint && (!movingByHand || stage)) focusOn(t);
   currentPoint = key;
-  markers.clearLayers();
+
+  updateThreeTree(t);
+  clearOverlayMarkers();
+
   const selected = [];
   for (const a of state.adoptions || []) {
     if (!hasPoint(a) || a.kind === "pothole") continue;
@@ -530,34 +964,55 @@ function drawMap() {
       continue;
     }
     if (indexReady && !stage) continue;
-    L.circleMarker(point(a), { radius: 7, weight: 2, color: "#fff", fillColor: "#41886e", fillOpacity: 1 })
-      .bindTooltip(el("span", label)).on("click", () => { if (!stage) selectTree(a); }).addTo(markers);
+    const dot = el("button", null, "map-dot adopted");
+    dot.type = "button";
+    dot.setAttribute("aria-label", label);
+    const coords = lngLat(a);
+    dot.addEventListener("mouseenter", () => showTip(coords, el("span", label)));
+    dot.addEventListener("mouseleave", hideTip);
+    dot.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!stage) selectTree(a);
+    });
+    overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
   }
   if (hasPoint(road)) {
-    L.circleMarker(point(road), { radius: 8, weight: 2, color: "#fff", fillColor: "#c77519", fillOpacity: 1 })
-      .bindTooltip(el("span", "Rough road · " + road.street)).addTo(markers);
+    const dot = el("button", null, "map-dot road");
+    dot.type = "button";
+    const roadLabel = "Rough road · " + (road.street || "Vienna");
+    dot.setAttribute("aria-label", roadLabel);
+    const coords = lngLat(road);
+    dot.addEventListener("mouseenter", () => showTip(coords, el("span", roadLabel)));
+    dot.addEventListener("mouseleave", hideTip);
+    overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
   }
+
   if (hasPoint(t)) {
+    const coords = lngLat(t);
+    const tipLabel = el("div", species(t.species).common + " · " + (t.street || "Vienna"));
+    selected.forEach(text => tipLabel.append(el("div", text)));
     if (!treeMarker) {
+      const wrap = el("div", null, "tree-pin");
       const pin = el("div", null, "pin");
       const logo = el("img");
       logo.src = "assets/tree.svg";
       logo.alt = "";
       pin.append(logo);
-      treeMarker = L.marker(point(t), {
-        icon: L.divIcon({ className: "tree-pin", html: pin, iconSize: [44, 51], iconAnchor: [22, 51] }),
-        zIndexOffset: 800, autoPanOnFocus: false
-      }).addTo(map);
-      treeMarker.on("click", () => {
+      wrap.append(pin);
+      wrap.addEventListener("click", event => {
+        event.stopPropagation();
         if (stage) return;
         if (!selectedTree) selectTree(displayedTree());
-        else map.setView(point(selectedTree), Math.min(21, map.getZoom() + 1), { animate: false });
+        else map.easeTo({ center: lngLat(selectedTree), zoom: Math.min(20.5, map.getZoom() + 1), duration: reduce ? 0 : 400 });
       });
-    } else treeMarker.setLatLng(point(t));
-    treeMarker.getElement().setAttribute("aria-label", species(t.species).common + " · #" + t.tree_id);
-    const label = el("div", species(t.species).common + " · " + t.street);
-    selected.forEach(text => label.append(el("div", text)));
-    treeMarker.bindTooltip(label, { direction: "top", offset: [0, -60] });
+      treeMarker = new maplibregl.Marker({ element: wrap, anchor: "bottom", offset: [0, -6] }).setLngLat(coords).addTo(map);
+    } else {
+      treeMarker.setLngLat(coords);
+    }
+    const elem = treeMarker.getElement();
+    elem.setAttribute("aria-label", species(t.species).common + " · #" + t.tree_id);
+    elem.onmouseenter = () => showTip(coords, tipLabel.cloneNode(true));
+    elem.onmouseleave = hideTip;
   } else if (treeMarker) {
     treeMarker.remove();
     treeMarker = null;
@@ -566,32 +1021,62 @@ function drawMap() {
   queryMap();
 }
 
+$("mode-2d").onclick = () => setViewMode(false, true);
+$("mode-3d").onclick = () => setViewMode(true, true);
+$("rotate-left").onclick = () => {
+  if (!map) return;
+  movingByHand = true;
+  map.easeTo({ bearing: map.getBearing() - 45, duration: reduce ? 0 : 420 });
+};
+$("rotate-right").onclick = () => {
+  if (!map) return;
+  movingByHand = true;
+  map.easeTo({ bearing: map.getBearing() + 45, duration: reduce ? 0 : 420 });
+};
 $("center-map").onclick = () => {
   movingByHand = false;
   closeFinder();
   focusOn(displayedTree());
 };
+function syncMapSize() {
+  if (!map) return;
+  map.resize();
+  requestAnimationFrame(() => {
+    map?.resize();
+    queryMap();
+    map?.triggerRepaint();
+  });
+  setTimeout(() => {
+    map?.resize();
+    queryMap();
+    map?.triggerRepaint();
+  }, 180);
+}
 $("expand-map").onclick = () => {
   if (mapDialog.open) return mapDialog.close();
   closeFinder();
+  hideTip();
   mapDialog.append(mapStage);
-  icon($("expand-map"), "close", "Close expanded map");
+  icon($("expand-map"), "close", "Exit fullscreen map");
   mapDialog.showModal();
-  map?.invalidateSize({ animate: false });
+  syncMapSize();
 };
 mapDialog.onclose = () => {
-  const keepSelectionVisible = selectedTree && map?.getBounds().contains(point(selectedTree));
+  const keepSelectionVisible = selectedTree && map?.getBounds().contains(lngLat(selectedTree));
   closeFinder();
+  hideTip();
   $("map-holder").append(mapStage);
-  icon($("expand-map"), "expand", "Expand map");
-  map?.invalidateSize({ animate: false });
+  icon($("expand-map"), "expand", "Fullscreen map");
+  syncMapSize();
   if (keepSelectionVisible) revealSelection(false);
   $("expand-map").focus({ preventScroll: true });
 };
-if (window.L) initMap();
+bootTreeWorker();
+if (window.maplibregl) initMap();
 else {
-  $("leaflet").addEventListener("load", initMap);
-  setTimeout(() => { if (!map) showMapNotice(true); }, 4500);
+  $("maplibre").addEventListener("load", initMap);
+  $("maplibre").addEventListener("error", () => showMapNotice(true));
+  setTimeout(() => { if (!map) showMapNotice(true); }, 5500);
 }
 
 function renderRoad(hole) {

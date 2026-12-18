@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Talk to Vienna's street trees. Real City of Vienna tree register data, live voice and camera calls, and public adoption proofs on Avalanche Fuji.">
   <title>Call a Tree · Vienna</title>
   <link rel="icon" href="assets/tree.svg">
   <link rel="preload" as="image" href="assets/vienna.webp">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="tree-map.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" id="leaflet" async></script>
-  <script src="live.js" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.css" crossorigin="">
+  <script src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js" crossorigin="" id="maplibre" async></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="live.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -89,6 +97,10 @@
             <button type="button" class="map-link" id="all-vienna" title="Zoom out to all of Vienna">
               <svg class="icon"><use href="assets/icons.svg#city"/></svg>All Vienna
             </button>
+            <div class="mode-switch" role="group" aria-label="Map view mode">
+              <button type="button" id="mode-2d" aria-pressed="false" title="Flat 2D map">2D</button>
+              <button type="button" id="mode-3d" aria-pressed="true" title="Tilted 3D Vienna map">3D</button>
+            </div>
           </div>
           <div id="tree-finder" hidden>
             <div class="search-bar">
@@ -107,6 +119,10 @@
           <button class="map-button" id="expand-map" aria-label="Expand map" title="Expand map">
             <svg class="icon"><use href="assets/icons.svg#expand"/></svg>
           </button>
+          <div class="rotate-group" role="group" aria-label="Rotate map">
+            <button class="map-button" id="rotate-left" type="button" aria-label="Rotate map left" title="Rotate map left (or right-click drag)">↺</button>
+            <button class="map-button" id="rotate-right" type="button" aria-label="Rotate map right" title="Rotate map right (or right-click drag)">↻</button>
+          </div>
           <button class="map-button" id="center-map" aria-label="Center on tree" title="Center on tree">
             <svg class="icon"><use href="assets/icons.svg#locate"/></svg>
           </button>
@@ -116,6 +132,39 @@
       </div>
       <div id="stage-cert" hidden></div>
     </div>
+
+    <section class="wrap live-proof" aria-label="Live certificates and agent activity">
+      <article class="proof-card certs-card" aria-labelledby="inline-certs-title">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>On-chain proofs</div>
+            <h2 id="inline-certs-title">Latest certificates</h2>
+          </div>
+          <div class="card-meta">
+            <span class="pill" id="inline-certs-summary" hidden></span>
+            <button type="button" class="text-link" data-open="certificates">View all</button>
+          </div>
+        </div>
+        <ul id="inline-certs" class="compact-certs"></ul>
+        <p class="card-foot">Avalanche Fuji testnet · Play money only</p>
+      </article>
+      <article class="proof-card activity-card" aria-labelledby="inline-log-title">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Autonomous agent</div>
+            <h2 id="inline-log-title">Recent activity</h2>
+          </div>
+          <div class="card-meta">
+            <button type="button" class="text-link" data-open="log">Full log</button>
+          </div>
+        </div>
+        <ol id="inline-agent" class="compact-log"></ol>
+        <div class="card-foot card-foot-row">
+          <span>234,000+ Vienna trees indexed</span>
+          <button type="button" class="text-link" data-open="roads">Check rough roads</button>
+        </div>
+      </article>
+    </section>
   </main>
 
   <footer class="wrap foot">
