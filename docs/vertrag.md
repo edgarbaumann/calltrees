@@ -1,6 +1,6 @@
 # Vertrag: welche Daten fließen
 
-Stand: 18.12.2026, 12:40 · Ändern darf nur A, mit Ansage im Gruppenchat (`VERTRAG: <Änderung>`). Alle bauen gegen dieses Beispiel, nicht gegen die echten Teile der anderen.
+Stand: 18.12.2026, 12:50 (Urkunde mit lat/lon, company) · Ändern darf nur A, mit Ansage im Gruppenchat (`VERTRAG: <Änderung>`). Alle bauen gegen dieses Beispiel, nicht gegen die echten Teile der anderen.
 
 ## So hängt es zusammen
 
@@ -54,6 +54,8 @@ Browser mit Kamera und Mikrofon → LiveKit Cloud → Percept-1-Agent (`backend/
   "tree_id": 395521,
   "species": "Hibiscus syriacus 'Blue Bird' (Garteneibisch)",
   "street": "Argentinierstraße",
+  "lat": 48.196134,
+  "lon": 16.37246,
   "sponsor": "Anna",
   "company": null,
   "amount": 5,

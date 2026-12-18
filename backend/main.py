@@ -89,6 +89,8 @@ async def adopt(body: AdoptIn) -> dict:
         "tree_id": body.tree_id,
         "species": tree.get("species"),
         "street": tree.get("street"),
+        "lat": tree.get("lat"),
+        "lon": tree.get("lon"),
         "sponsor": body.sponsor,
         "company": body.company,
         "amount": body.amount,

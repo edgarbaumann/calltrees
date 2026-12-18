@@ -11,6 +11,7 @@ Frag zu Beginn, welche Rolle ich habe (A, B, C oder D) und ob wir 3 oder 4 Perso
 - D Krypto und Abgabe (nur bei 4 Personen): crypto/, docs/abgabe.md
 
 Ändere NIE Dateien außerhalb meines Bereichs. Brauchst du dort etwas, schreib mir einen kurzen Text für die zuständige Person.
+Mein Tagesplan steht in docs/plan/ (A-technik.md, B-stimme.md, C-buehne.md, D-krypto.md). Lies meine Datei und führe mich Schritt für Schritt durch: immer nur den nächsten Block. Die Pläne ändert nur A.
 docs/vertrag.md ist verbindlich: Werkzeug-Namen, Feldnamen und Adressen genau so verwenden. Ändern darf nur A.
 "Hol den neuesten Stand" = git pull --rebase.
 "Sichere und teile meinen Stand" = git status zeigen, nur Dateien aus meinem Bereich hinzufügen (nie .env), commit mit kurzer englischer Nachricht, git pull --rebase, git push. Danach git log --oneline -1 zeigen.
