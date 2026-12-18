@@ -585,7 +585,7 @@ dialog p { margin-block: 10px }
 .board-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px }
 .board-head h3 { font-size: 26px }
 .board-tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 14px; background: var(--tint); color: var(--green) }
-.board-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); margin-bottom: 18px }
+.board-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); margin-bottom: 18px }
 .board-metrics dt { font-size: 12.5px; color: var(--muted) }
 .board-metrics dd { font-size: clamp(22px, 1.7vw, 28px); margin-top: 2px }
 .board-list { display: grid; gap: 12px }
@@ -659,4 +659,8 @@ dialog p { margin-block: 10px }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 8px }
 button.profile-call { border: 0; font: inherit; cursor: pointer }
 button.profile-call:disabled { opacity: .45; cursor: default }
-.road-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px }
+.companies-tab-view { margin-top: 0; border-top: 0; min-height: calc(100dvh - 160px) }
+.companies-intro h1 { font-size: clamp(42px, 4.1vw, 68px); margin: 12px 0 16px }
+.board-head h2 { font-size: 28px }
+#account-impact { padding: 20px; border-radius: 14px; font-size: 15px; background: var(--tint); margin-bottom: 14px }
+#account-impact p { margin: 8px 0 0 }

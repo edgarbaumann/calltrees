@@ -25,11 +25,8 @@
     <div class="wrap bar">
       <a class="brand" href="live.html"><img src="assets/tree.svg" alt="" width="42" height="42">Call a Tree</a>
       <nav id="navigation" aria-label="Main">
-        <a href="#explore" aria-current="page">Explore</a>
-        <button data-open="certificates">Certificates<span id="count" hidden></span></button>
-        <button data-open="log">Agent log</button>
-        <button data-open="roads">Rough roads</button>
-        <a href="#companies">For companies</a>
+        <button type="button" data-tab="trees" aria-current="page">Explore</button>
+        <button type="button" data-tab="companies">For companies</button>
       </nav>
       <span class="stage-status" hidden></span>
       <div class="tools">
@@ -38,16 +35,6 @@
           <span id="account-label">Sign in</span>
           <span id="account-count" hidden></span>
         </button>
-        <details id="data-menu">
-          <summary aria-label="Data source and connection status">
-            <span class="dot"></span><span id="status-text">Connecting</span>
-            <svg class="icon"><use href="assets/icons.svg#down"/></svg>
-          </summary>
-          <div class="popover">
-            <strong id="updated" role="status">Connecting to the register…</strong>
-            <button type="button" id="sample-toggle">Preview sample data</button>
-          </div>
-        </details>
         <button class="round" id="theme-toggle" aria-label="Switch to dark mode">
           <svg class="icon"><use href="assets/icons.svg#moon"/></svg>
         </button>
@@ -58,6 +45,7 @@
     </div>
   </header>
   <main>
+    <div id="view-trees" class="tab-panel" data-panel="trees">
     <section class="hero">
       <div class="panorama" aria-hidden="true"></div>
       <div class="wrap hero-copy">
@@ -65,6 +53,7 @@
         <p>Pick a tree on the map or say a Vienna address.<br class="break"> It answers in German.</p>
         <div class="hero-actions">
           <a class="primary" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
+          <button type="button" class="secondary-btn" data-tab="companies"><svg class="icon"><use href="assets/icons.svg#building"/></svg>For companies</button>
           <button class="how" data-open="how"><svg class="icon"><use href="assets/icons.svg#play"/></svg>How it works</button>
         </div>
       </div>
@@ -90,8 +79,8 @@
           <strong class="metric-v">~400,000 L</strong>
           <small>Watered per day · 4 yrs hand care</small>
         </div>
-        <button type="button" class="metric-cell telemetry-action" data-open="certificates">
-          <span class="metric-k">Fuji proofs ↗</span>
+        <button type="button" class="metric-cell telemetry-action" id="stat-certs-btn">
+          <span class="metric-k">My certificates ↗</span>
           <strong class="metric-v" id="stat-certs">0</strong>
           <small id="stat-certs-sub">Avalanche Fuji · Play money</small>
         </button>
@@ -187,63 +176,33 @@
             <svg class="icon"><use href="assets/icons.svg#locate"/></svg>
           </button>
           <div id="map-note" hidden>Map unavailable. Open the street link in the tree profile to see it in OpenStreetMap.</div>
-          <div id="legend" hidden><span id="adopted-key" hidden>Adopted</span><span id="road-key" hidden>Rough road</span></div>
+          <div id="legend" hidden><span id="adopted-key" hidden>Adopted</span></div>
         </section>
       </div>
       <div id="stage-cert" hidden></div>
     </div>
+    </div>
 
-    <section class="wrap live-proof" aria-label="Live certificates and agent activity">
-      <article class="proof-card certs-card" aria-labelledby="inline-certs-title">
-        <div class="card-head">
-          <div>
-            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>On-chain proofs</div>
-            <h2 id="inline-certs-title">Latest certificates</h2>
-          </div>
-          <div class="card-meta">
-            <span class="pill" id="inline-certs-summary" hidden></span>
-            <button type="button" class="text-link" data-open="certificates">View all</button>
-          </div>
-        </div>
-        <ul id="inline-certs" class="compact-certs"></ul>
-        <p class="card-foot">Avalanche Fuji testnet · Play money only</p>
-      </article>
-      <article class="proof-card activity-card" aria-labelledby="inline-log-title">
-        <div class="card-head">
-          <div>
-            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Autonomous agent</div>
-            <h2 id="inline-log-title">Recent activity</h2>
-          </div>
-          <div class="card-meta">
-            <button type="button" class="text-link" data-open="log">Full log</button>
-          </div>
-        </div>
-        <ol id="inline-agent" class="compact-log"></ol>
-        <div class="card-foot card-foot-row">
-          <span>234,000+ Vienna trees indexed</span>
-          <button type="button" class="text-link" data-open="roads">Check rough roads</button>
-        </div>
-      </article>
-    </section>
-<section class="companies-band" id="companies" aria-labelledby="companies-heading">
+    <div id="view-companies" class="tab-panel" data-panel="companies" hidden>
+      <section class="companies-band companies-tab-view" id="companies" aria-labelledby="companies-heading">
         <div class="wrap companies-grid">
           <div class="companies-intro">
             <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#building"/></svg>For Companies · Local ESG &amp; CSR</div>
             <h1 id="companies-heading">Fund Vienna’s street trees<br><em>with public proof.</em></h1>
-            <p class="companies-lead"><strong>Companies fund, citizens care, the chain proves it.</strong> Sponsor concrete street trees or rough road segments near your Vienna offices or across all 23 districts. Every contribution is logged on Avalanche Fuji with asset ID, amount, and timestamp—plus a downloadable JSON audit proof for your sustainability report.</p>
+            <p class="companies-lead"><strong>Companies fund, citizens care, the chain proves it.</strong> Sponsor concrete street trees near your Vienna offices or across all 23 districts. Every contribution is logged on Avalanche Fuji with tree ID, amount, and timestamp—plus a downloadable JSON audit proof for your sustainability report.</p>
             <div class="companies-pillars">
               <div class="company-point">
                 <svg class="icon"><use href="assets/icons.svg#pin"/></svg>
                 <div>
                   <strong>Concrete local stewardship</strong>
-                  <p>Pick real numbered trees from the City of Vienna register or multiple rough road segments at once.</p>
+                  <p>Pick real numbered trees from the City of Vienna register—individually or in bulk across any district.</p>
                 </div>
               </div>
               <div class="company-point">
                 <svg class="icon"><use href="assets/icons.svg#shield"/></svg>
                 <div>
                   <strong>Verifiable on-chain receipt</strong>
-                  <p>Every sponsorship links directly to a public Snowtrace transaction recording asset number, amount, and time.</p>
+                  <p>Every sponsorship links directly to a public Snowtrace transaction recording tree number, amount, and time.</p>
                 </div>
               </div>
               <div class="company-point">
@@ -259,13 +218,13 @@
                 <svg class="icon"><use href="assets/icons.svg#building"/></svg><span id="company-cta-label">Create company account</span>
               </button>
               <button type="button" class="secondary-btn" id="company-batch-btn">
-                <svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Sponsor multiple trees / roads
+                <svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Sponsor multiple trees
               </button>
               <button type="button" class="secondary-btn" id="company-sponsor-btn">
                 <svg class="icon"><use href="assets/icons.svg#award"/></svg>Sponsor selected tree
               </button>
             </div>
-            <p class="hint legal-note">Honest scope: testnet play money simulation. Records verify local tree-care funding, asset number, and time—not tree health or emission certificates.</p>
+            <p class="hint legal-note">Honest scope: testnet play money simulation. Records verify local tree-care funding, tree number, and time—not tree health or emission certificates.</p>
           </div>
 
           <aside class="impact-board" aria-labelledby="board-title">
@@ -276,7 +235,6 @@
             <dl class="board-metrics">
               <div><dt>Companies</dt><dd id="board-companies">0</dd></div>
               <div><dt>Trees funded</dt><dd id="board-trees">0</dd></div>
-              <div><dt>Roads funded</dt><dd id="board-roads">0</dd></div>
               <div><dt>Play money</dt><dd id="board-eur">€0</dd></div>
             </dl>
             <div id="company-board-list" class="board-list">
@@ -285,6 +243,7 @@
           </aside>
         </div>
       </section>
+    </div>
 
   </main>
 
@@ -304,44 +263,12 @@
     </ol>
     <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
   </dialog>
-  <dialog id="certificates" aria-labelledby="cert-title">
-    <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="cert-title">Certificates</h2>
-    <p class="hint">Avalanche Fuji testnet · Play money only</p>
-    <ul id="certs"></ul>
-    <div id="impact-root" hidden></div>
-  </dialog>
-  <dialog id="log" aria-labelledby="log-title">
-    <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="log-title">Agent log</h2>
-    <p class="hint">Recent lookups and adoptions</p>
-    <ol id="agent" class="guide"></ol>
-  </dialog>
-  <dialog id="roads" aria-labelledby="road-title">
-    <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="road-title">Rough roads</h2>
-    <p>Find uneven road surfaces near a Vienna address. These are volunteer observations from OpenStreetMap, not city repair tickets.</p>
-    <form id="pothole-form">
-      <label for="pothole-address">Street and house number</label>
-      <div class="input-row">
-        <input id="pothole-address" value="Judengasse 1, Wien" required maxlength="200">
-        <button type="submit" class="primary">Find street</button>
-      </div>
-    </form>
-    <div id="pothole-result" aria-live="polite"></div>
-    <div class="road-actions">
-      <button id="show-road" class="text-link" hidden>Show on map ↗</button>
-      <button type="button" id="sponsor-road-btn" class="primary compact road-primary" hidden>Sponsor this road</button>
-      <button type="button" id="batch-roads-btn" class="secondary-btn compact">Sponsor several roads</button>
-    </div>
-    <p class="hint">Data: OpenStreetMap contributors (ODbL)</p>
-  </dialog>
-<dialog id="account-dialog" aria-labelledby="account-title">
+  <dialog id="account-dialog" aria-labelledby="account-title">
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
 
     <div id="auth-view">
       <h2 id="account-title">Your Account</h2>
-      <p class="hint" id="auth-subtitle">Sign in or create an account to view your certificates, sponsor trees &amp; roads, and download corporate ESG proofs.</p>
+      <p class="hint" id="auth-subtitle">Sign in or create an account to view your certificates, sponsor Vienna street trees, and download corporate ESG proofs.</p>
       <div class="tab-row" role="tablist" aria-label="Authentication mode">
         <button type="button" class="tab-btn active" id="tab-login" role="tab" aria-selected="true">Sign in</button>
         <button type="button" class="tab-btn" id="tab-register" role="tab" aria-selected="false">Create account</button>
@@ -453,13 +380,8 @@
 
   <dialog id="batch-dialog" aria-labelledby="batch-title">
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="batch-title">Sponsor multiple trees or roads</h2>
-    <p class="hint">Pick multiple Vienna street trees or rough road segments at once. Every item receives its own public Avalanche Fuji certificate in your account.</p>
-
-    <div class="tab-row" role="tablist" aria-label="Bulk sponsorship type">
-      <button type="button" class="tab-btn active" id="batch-tab-trees" role="tab" aria-selected="true">Multiple trees</button>
-      <button type="button" class="tab-btn" id="batch-tab-roads" role="tab" aria-selected="false">Multiple rough roads</button>
-    </div>
+    <h2 id="batch-title">Sponsor multiple Vienna trees</h2>
+    <p class="hint">Pick multiple real street trees across Vienna at once. Every tree receives its own public Avalanche Fuji certificate in your account.</p>
 
     <div id="batch-error" class="form-alert" role="alert" hidden></div>
 
@@ -498,16 +420,6 @@
         <option value="20">20 trees</option>
       </select>
       <button type="button" class="secondary-btn compact" id="batch-load-trees">Load</button>
-    </div>
-
-    <div id="batch-roads-controls" class="batch-controls" hidden>
-      <input id="batch-road-address" type="search" maxlength="120" value="Judengasse 1, Wien" placeholder="Vienna street or district">
-      <select id="batch-road-count" aria-label="Number of rough roads">
-        <option value="3">3 roads</option>
-        <option value="5" selected>5 roads</option>
-        <option value="10">10 roads</option>
-      </select>
-      <button type="button" class="secondary-btn compact" id="batch-load-roads">Find roads</button>
     </div>
 
     <div class="batch-list-head">

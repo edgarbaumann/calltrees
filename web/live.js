@@ -8,7 +8,6 @@ const staticPreview = location.port === "5500";
 let sample = staticPreview || params.get("data") === "sample.json";
 let previous = null;
 let state = {};
-let road = null;
 let selectedTree = null;
 let currentUser = null;
 let accountCertificates = [];
@@ -16,6 +15,9 @@ let accountCompanyImpact = null;
 let pendingSponsor = null;
 let activeSponsor = null;
 let registerType = "citizen";
+let activeTab = "trees";
+let authConfigData = { google_enabled: false, google_client_id: null, setup_url: "" };
+let googleGsiLoaded = false;
 
 document.body.classList.toggle("stage", stage);
 
@@ -39,17 +41,13 @@ function toggleMenu(open) {
 }
 $("menu-toggle").onclick = () => toggleMenu(!$("navigation").classList.contains("shown"));
 document.addEventListener("click", event => {
-  if (!event.target.closest("#data-menu")) $("data-menu").open = false;
   if (!event.target.closest("#menu-toggle")) toggleMenu(false);
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    $("data-menu").open = false;
-    toggleMenu(false);
-  }
+  if (event.key === "Escape") toggleMenu(false);
 });
 document.querySelectorAll("[data-open]").forEach(button => {
-  button.onclick = () => $(button.dataset.open).showModal();
+  button.onclick = () => $(button.dataset.open)?.showModal();
 });
 document.querySelectorAll("dialog").forEach(dialog => {
   dialog.addEventListener("click", event => {
@@ -78,6 +76,7 @@ function setDark(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   syncCallLinks();
   icon($("theme-toggle"), dark ? "sun" : "moon", dark ? "Switch to light mode" : "Switch to dark mode");
+  if (typeof mountGoogleButton === "function") mountGoogleButton();
 }
 try { setDark(localStorage.getItem("tree-theme") === "dark"); } catch { setDark(false); }
 $("theme-toggle").onclick = () => {
@@ -92,21 +91,14 @@ function syncMode() {
   else url.searchParams.delete("data");
   url.searchParams.set("stage", "1");
   $("stage-link").href = url.href;
-  $("sample-toggle").textContent = sample ? "Return to live data" : "Preview sample data";
-  $("sample-toggle").hidden = staticPreview;
 }
 
 function status(online) {
-  $("data-menu").classList.toggle("offline", !online);
-  $("status-text").textContent = online ? (sample ? "Sample" : "Live") : "Retrying";
-  if (stage) {
-    const badge = document.querySelector(".stage-status");
-    badge.hidden = false;
-    badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
-  }
-  $("updated").textContent = online
-    ? (sample ? "Sample data" : "Updated") + " · " + new Date().toLocaleTimeString("en-GB")
-    : "Reconnecting to " + (sample ? "sample data" : "the server") + "…";
+  if (!stage) return;
+  const badge = document.querySelector(".stage-status");
+  if (!badge) return;
+  badge.hidden = false;
+  badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
 }
 
 const GENERA = {
@@ -207,7 +199,7 @@ function renderTree(t, adoptions = state.adoptions || []) {
       const sum = matched.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
       const badge = el("button", "Adopted · €" + +sum.toFixed(2), "meta-tag meta-adopted");
       badge.type = "button";
-      badge.onclick = () => $("certificates").showModal();
+      badge.onclick = () => openAccountDialog();
       tags.append(badge);
     }
     tags.hidden = !tags.children.length;
@@ -227,133 +219,40 @@ function proof(a) {
 }
 
 function renderCertificates(list) {
-  $("count").hidden = !list.length;
-  $("count").textContent = list.length;
-  const certs = stage ? $("stage-cert") : $("certs");
-  certs.replaceChildren();
-  certs.hidden = false;
-  if (!list.length) {
-    const empty = el("li", null, "empty");
-    empty.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
-    if (!stage) {
-      const talk = el("a", $("talk").textContent, "text-link");
-      talk.dataset.callLabel = "";
-      talk.setAttribute("href", $("talk").getAttribute("href"));
-      empty.append(talk);
-    }
-    if (stage) certs.append(...empty.childNodes);
-    else certs.append(empty);
-  }
-  const companies = new Map();
-  const entries = stage ? list.slice(-1) : list.slice().reverse();
-  for (const a of entries) {
-    const item = el(stage ? "div" : "li", null, "certificate");
-    const isRoad = a.kind === "pothole";
-    const details = el("div");
-    const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
-    const type = isRoad ? "Rough road" : species(a.species).common;
-    details.append(el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
-      el("strong", sponsor), el("span", [type, a.street].filter(Boolean).join(" · ")));
-    const amount = el("div");
-    amount.append(el("strong", "€" + a.amount + (stage ? " · play money" : "")), proof(a));
-    item.append(details, amount);
-    if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
-    certs.append(item);
-    if (a.company && !isRoad) {
-      if (!companies.has(a.company)) companies.set(a.company, []);
-      companies.get(a.company).push(a);
-    }
-  }
-  const impact = $("impact-root");
-  impact.hidden = !companies.size;
-  impact.replaceChildren(el("h3", "Company impact proof"));
-  for (const [company, records] of companies) {
-    const count = new Set(records.map(a => a.tree_id)).size;
-    const sum = records.reduce((total, a) => total + Number(a.amount), 0);
-    impact.append(el("strong", company + " · €" + +sum.toFixed(2) + " in play money"),
-      el("p", "Funds the care of " + count + " Vienna street tree" + (count === 1 ? "" : "s") + " in this simulation."));
-    for (const a of records) {
-      const row = el("div", species(a.species).common + " · " + a.street + " ");
-      row.append(proof(a));
-      impact.append(row);
-    }
-  }
-  impact.append(el("p", "The blockchain records the payment, tree number and time. The tree’s condition is unknown.", "hint"));
-
-  const inlineCerts = $("inline-certs");
-  const summary = $("inline-certs-summary");
+  const treeCerts = (list || []).filter(a => a.kind !== "pothole");
   const statCerts = $("stat-certs");
   const statCertsSub = $("stat-certs-sub");
   if (statCerts) {
-    const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
-    statCerts.textContent = list.length ? list.length + " · €" + +total.toFixed(2) : "0";
-    if (statCertsSub) statCertsSub.textContent = list.length ? "Avalanche Fuji · Play money" : "Adopt a tree during a call";
-  }
-  if (inlineCerts) {
-    inlineCerts.replaceChildren();
-    if (summary) {
-      if (list.length) {
-        const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
-        summary.textContent = list.length + (list.length === 1 ? " certificate · €" : " certificates · €") + +total.toFixed(2);
-        summary.hidden = false;
-      } else {
-        summary.hidden = true;
-      }
-    }
-    if (!list.length) {
-      const empty = el("li", null, "empty-compact");
-      empty.append(el("strong", "No adoptions yet"), el("span", "Say “I’d like to adopt you” during a call to mint a public Fuji proof."));
-      inlineCerts.append(empty);
-    } else {
-      for (const a of list.slice(-3).reverse()) {
-        const item = el("li", null, "certificate");
-        const isRoad = a.kind === "pothole";
-        const details = el("div");
-        const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
-        const type = isRoad ? "Rough road" : species(a.species).common;
-        details.append(
-          el("small", "#" + a.certificate_id + (a.time ? " · " + a.time : "")),
-          el("strong", sponsor),
-          el("span", [type, a.street].filter(Boolean).join(" · "))
-        );
-        const amount = el("div");
-        amount.append(el("strong", "€" + a.amount), proof(a));
-        item.append(details, amount);
-        if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
-        inlineCerts.append(item);
-      }
+    const mine = currentUser ? accountCertificates : treeCerts;
+    const total = mine.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+    statCerts.textContent = mine.length ? mine.length + " · €" + +total.toFixed(2) : "0";
+    if (statCertsSub) {
+      statCertsSub.textContent = currentUser
+        ? (mine.length ? "In your account · Avalanche Fuji" : "Sponsor a tree to add a proof")
+        : "Sign in to view your certificates";
     }
   }
-}
-
-function renderLog(t, list, hole) {
-  const log = $("agent");
-  const inlineLog = $("inline-agent");
-  log.replaceChildren();
-  if (inlineLog) inlineLog.replaceChildren();
-  const items = [];
-  function step(label, text, adoption) {
-    items.push({ label, text, adoption });
-    const li = el("li");
-    li.append(el("strong", label), document.createTextNode(text));
-    if (adoption) li.append(" ", proof(adoption));
-    log.append(li);
+  if (!stage) return;
+  const certs = $("stage-cert");
+  certs.replaceChildren();
+  certs.hidden = false;
+  if (!treeCerts.length) {
+    certs.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
+    return;
   }
-  if (t?.address) step("Heard address", t.address);
-  if (t) step("Vienna tree register", t.demo ? "Using a demo tree." : [species(t.species).common, t.street].filter(Boolean).join(" · "));
-  if (hole) step(hole.demo ? "Example rough road" : "OpenStreetMap rough road", hole.street || "Unnamed street");
-  for (const a of list.slice(-3).reverse()) step("Certificate #" + a.certificate_id, "Sponsored by " + a.sponsor + ".", a);
-  if (!log.children.length) step("Waiting for a call", "Lookups and adoptions will appear here.");
-  if (inlineLog) {
-    for (const s of items.slice(0, 4)) {
-      const li = el("li");
-      li.append(el("strong", s.label));
-      const body = el("span", s.text);
-      if (s.adoption) body.append(" ", proof(s.adoption));
-      li.append(body);
-      inlineLog.append(li);
-    }
-  }
+  const a = treeCerts[treeCerts.length - 1];
+  const item = el("div", null, "certificate");
+  const details = el("div");
+  const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
+  details.append(
+    el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
+    el("strong", sponsor),
+    el("span", [species(a.species).common, a.street].filter(Boolean).join(" · "))
+  );
+  const amount = el("div");
+  amount.append(el("strong", "€" + a.amount + " · play money"), proof(a));
+  item.append(details, amount);
+  certs.append(item);
 }
 
 // The profile and certificates work independently of the map CDN and tile service.
@@ -793,7 +692,7 @@ function paintTrees(items) {
   const src = map && mapReady ? map.getSource("vienna-trees") : null;
   if (src) src.setData(lastTreesGeoJSON);
   $("adopted-key").hidden = !anyAdopted;
-  $("legend").hidden = !anyAdopted && $("road-key").hidden;
+  $("legend").hidden = !anyAdopted;
 }
 
 function resultList(items) {
@@ -1003,9 +902,8 @@ function updateLegend() {
   const bounds = map.getBounds();
   const visible = item => hasPoint(item) && bounds.contains(lngLat(item));
   const awayFromTree = item => item.tree_id !== displayedTree()?.tree_id;
-  if (!indexReady || stage) $("adopted-key").hidden = !(state.adoptions || []).some(a => visible(a) && awayFromTree(a));
-  $("road-key").hidden = !visible(road);
-  $("legend").hidden = $("adopted-key").hidden && $("road-key").hidden;
+  if (!indexReady || stage) $("adopted-key").hidden = !(state.adoptions || []).some(a => a.kind !== "pothole" && visible(a) && awayFromTree(a));
+  $("legend").hidden = $("adopted-key").hidden;
 }
 
 function clearOverlayMarkers() {
@@ -1042,16 +940,6 @@ function drawMap() {
       event.stopPropagation();
       if (!stage) selectTree(a);
     });
-    overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
-  }
-  if (hasPoint(road)) {
-    const dot = el("button", null, "map-dot road");
-    dot.type = "button";
-    const roadLabel = "Rough road · " + (road.street || "Vienna");
-    dot.setAttribute("aria-label", roadLabel);
-    const coords = lngLat(road);
-    dot.addEventListener("mouseenter", () => showTip(coords, el("span", roadLabel)));
-    dot.addEventListener("mouseleave", hideTip);
     overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
   }
 
@@ -1147,49 +1035,6 @@ else {
   setTimeout(() => { if (!map) showMapNotice(true); }, 5500);
 }
 
-function renderRoad(hole) {
-  road = hole;
-  $("show-road").hidden = !hasPoint(hole);
-  if ($("sponsor-road-btn")) $("sponsor-road-btn").hidden = !hole?.pothole_id;
-  const result = $("pothole-result");
-  result.replaceChildren();
-  if (!hole) return;
-  result.append(el("strong", (hole.demo ? "Example · " : "") + (hole.street || "Unnamed street")),
-    el("div", (hole.kind || "Rough surface") + (Number.isFinite(hole.distance_m) ? " · " + hole.distance_m + " m away" : "")),
-    el("p", "You can ask the tree to donate play money for this street."));
-}
-$("show-road").onclick = () => {
-  $("roads").close();
-  $("explore").scrollIntoView({ block: "center" });
-  focusOn(road);
-};
-$("pothole-form").onsubmit = async event => {
-  event.preventDefault();
-  const address = $("pothole-address").value.trim();
-  if (!address) return;
-  const button = event.currentTarget.querySelector("button");
-  const source = sample;
-  button.disabled = true;
-  $("show-road").hidden = true;
-  $("pothole-result").textContent = "Checking OpenStreetMap…";
-  try {
-    let response = await fetch("/api/pothole?address=" + encodeURIComponent(address), { signal: AbortSignal.timeout(6000) });
-    if (response.status === 404 || response.status === 405) {
-      response = await fetch("/api/find_pothole", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address }), signal: AbortSignal.timeout(6000)
-      });
-    }
-    if (!response.ok) throw new Error("Road lookup unavailable");
-    const hole = await response.json();
-    if (source !== sample) return;
-    renderRoad(hole);
-    drawMap();
-  } catch {
-    if (source === sample) $("pothole-result").textContent = "Street lookup is unavailable. Try again on the live server.";
-  } finally { button.disabled = false; }
-};
-
 // A slow response from an earlier mode must never replace a newer snapshot.
 let poll, generation = 0;
 async function refresh() {
@@ -1204,14 +1049,10 @@ async function refresh() {
     if (request !== generation) return;
     const snapshot = JSON.stringify(data);
     if (snapshot !== previous) {
-      const items = data.adoptions || [];
+      const items = (data.adoptions || []).filter(a => a.kind !== "pothole");
       renderTree(selectedTree || data.current_tree, items);
       renderCertificates(items);
-      renderLog(data.current_tree, items, data.current_pothole);
-      if (!previous || JSON.stringify(data.current_pothole) !== JSON.stringify(state.current_pothole)) {
-        renderRoad(data.current_pothole);
-      }
-      state = data;
+      state = { ...data, adoptions: items };
       previous = snapshot;
       drawMap();
       refreshCompanies();
@@ -1224,24 +1065,13 @@ async function refresh() {
     if (!previous) {
       renderTree(selectedTree);
       renderCertificates([]);
-      renderLog(null, []);
       state = {};
-      renderRoad(null);
       drawMap();
     }
   } finally {
-    if (request === generation) poll = setTimeout(refresh, 2000);
+    if (request === generation) poll = setTimeout(refresh, 3000);
   }
 }
-$("sample-toggle").onclick = () => {
-  sample = !sample;
-  if (selectedTree) selectTree(null);
-  movingByHand = false;
-  previous = null;
-  $("data-menu").open = false;
-  syncMode();
-  refresh();
-};
 syncMode();
 refresh();
 
@@ -1294,6 +1124,7 @@ function updateAccountUi() {
 
   $("auth-view").hidden = signedIn;
   $("profile-view").hidden = !signedIn;
+  renderCertificates(state.adoptions || []);
   if (!signedIn) return;
 
   $("user-badge").textContent = currentUser.account_type === "company"
@@ -1446,7 +1277,8 @@ function openAccountDialog(options = {}) {
     setAuthTab(tab);
     if (accountType) setRegisterType(accountType);
     $("auth-subtitle").textContent = subtitle ||
-      "Sign in or create an account to view your certificates, sponsor trees & roads, and download corporate ESG proofs.";
+      "Sign in or create an account to view your certificates, sponsor Vienna street trees, and download corporate ESG proofs.";
+    mountGoogleButton();
   } else {
     fetchAccountCertificates();
   }
@@ -1454,6 +1286,7 @@ function openAccountDialog(options = {}) {
 }
 
 $("account-btn").onclick = () => openAccountDialog();
+if ($("stat-certs-btn")) $("stat-certs-btn").onclick = () => openAccountDialog();
 $("company-register-btn").onclick = () => {
   if (currentUser) openAccountDialog();
   else openAccountDialog({
@@ -1540,9 +1373,6 @@ $("logout-btn").onclick = async () => {
 };
 
 /* ── Google Sign-In / Registration ────────────────────────────────────────── */
-
-let authConfigData = { google_enabled: false, google_client_id: null, setup_url: "" };
-let googleGsiLoaded = false;
 
 function resumePendingSponsor() {
   if (!pendingSponsor) return;
@@ -1667,28 +1497,8 @@ function requestSponsorTree(preferCompany = false) {
   openSponsorDialog(target);
 }
 
-function requestSponsorRoad() {
-  if (!road?.pothole_id) return;
-  const target = {
-    kind: "road",
-    id: Number(road.pothole_id),
-    label: road.kind || "Rough surface",
-    street: road.street || "Vienna street"
-  };
-  if (!currentUser) {
-    pendingSponsor = target;
-    openAccountDialog({
-      tab: "login",
-      subtitle: "Sign in or create an account to sponsor road care on " + target.street + " and store the certificate in your account."
-    });
-    return;
-  }
-  openSponsorDialog(target);
-}
-
 $("sponsor-tree-btn").onclick = () => requestSponsorTree(false);
 $("company-sponsor-btn").onclick = () => requestSponsorTree(true);
-$("sponsor-road-btn").onclick = () => requestSponsorRoad();
 
 document.querySelectorAll(".amount-chips .chip").forEach(chip => {
   chip.onclick = () => {
@@ -1747,8 +1557,6 @@ function renderCompanyBoard(data) {
   const companies = data?.companies || [];
   $("board-companies").textContent = String(data?.total_companies || companies.length || 0);
   $("board-trees").textContent = String(data?.total_trees || 0);
-  const totalRoads = companies.reduce((sum, c) => sum + Number(c.road_count || 0), 0);
-  if ($("board-roads")) $("board-roads").textContent = String(totalRoads);
   $("board-eur").textContent = "€" + (data?.total_eur || 0);
   const list = $("company-board-list");
   list.replaceChildren();
@@ -1760,10 +1568,7 @@ function renderCompanyBoard(data) {
     const card = el("div", null, "board-company");
     const top = el("div", null, "board-company-top");
     top.append(el("strong", c.company), el("span", "€" + c.total_eur + " · play money"));
-    const parts = [];
-    if (c.tree_count) parts.push(c.tree_count + " street tree" + (c.tree_count === 1 ? "" : "s"));
-    if (c.road_count) parts.push(c.road_count + " rough road" + (c.road_count === 1 ? "" : "s"));
-    card.append(top, el("small", "Funds the care of " + (parts.join(" & ") || "local assets") + " in Vienna"));
+    card.append(top, el("small", "Funds the care of " + c.tree_count + " street tree" + (c.tree_count === 1 ? "" : "s") + " in Vienna"));
     const links = el("div", null, "board-company-links");
     for (const cert of (c.certificates || []).slice(0, 3)) {
       links.append(proof(cert));
@@ -1781,9 +1586,9 @@ async function refreshCompanies() {
     renderCompanyBoard(await res.json());
   } catch { /* ignore */ }
 }
-/* ── Bulk Sponsorship (Multiple Trees & Multiple Rough Roads) ────────────── */
 
-let batchMode = "trees";
+/* ── Bulk Tree Sponsorship ────────────────────────────────────────────────── */
+
 let batchItems = [];
 
 function showBatchError(msg) {
@@ -1801,12 +1606,11 @@ function selectedBatchIds() {
 function updateBatchSummary() {
   const count = selectedBatchIds().length;
   const amount = Math.max(1, Math.min(50, Number($("batch-amount").value) || 10));
-  const unit = batchMode === "roads" ? "rough road" : "street tree";
   $("batch-selected-count").textContent = count + " selected";
   $("batch-submit").disabled = count === 0;
   $("batch-total").textContent = count
-    ? "Sponsor " + count + " " + unit + (count === 1 ? "" : "s") + " × €" + amount + " = €" + (count * amount) + " total (testnet play money)"
-    : "Select at least one item above to continue.";
+    ? "Sponsor " + count + " street tree" + (count === 1 ? "" : "s") + " × €" + amount + " = €" + (count * amount) + " total (testnet play money)"
+    : "Select at least one tree above to continue.";
 }
 
 function renderBatchList(items) {
@@ -1814,12 +1618,12 @@ function renderBatchList(items) {
   const list = $("batch-list");
   list.replaceChildren();
   if (!batchItems.length) {
-    list.append(el("p", "No matching items found. Try another district or street.", "hint"));
+    list.append(el("p", "No matching trees found. Try another district or street.", "hint"));
     updateBatchSummary();
     return;
   }
   for (const item of batchItems) {
-    const id = batchMode === "roads" ? Number(item.pothole_id) : Number(item.tree_id);
+    const id = Number(item.tree_id);
     const row = el("label", null, "batch-item");
     const box = document.createElement("input");
     box.type = "checkbox";
@@ -1827,17 +1631,10 @@ function renderBatchList(items) {
     box.checked = true;
     box.onchange = updateBatchSummary;
     const text = el("div");
-    if (batchMode === "roads") {
-      text.append(
-        el("strong", (item.street || "Vienna street") + " · #" + id),
-        el("small", [item.kind || "rough road", Number.isFinite(item.distance_m) ? item.distance_m + " m away" : ""].filter(Boolean).join(" · "))
-      );
-    } else {
-      text.append(
-        el("strong", species(item.species).common + " · #" + id),
-        el("small", [item.street || "Vienna", item.district ? "District " + item.district : "", item.planted ? "Planted " + item.planted : ""].filter(Boolean).join(" · "))
-      );
-    }
+    text.append(
+      el("strong", species(item.species).common + " · #" + id),
+      el("small", [item.street || "Vienna", item.district ? "District " + item.district : "", item.planted ? "Planted " + item.planted : ""].filter(Boolean).join(" · "))
+    );
     row.append(box, text);
     list.append(row);
   }
@@ -1847,56 +1644,32 @@ function renderBatchList(items) {
 async function loadBatchItems() {
   showBatchError("");
   const list = $("batch-list");
-  list.replaceChildren(el("p", batchMode === "roads" ? "Finding rough roads across Vienna…" : "Loading real Vienna street trees…", "hint"));
+  list.replaceChildren(el("p", "Loading real Vienna street trees…", "hint"));
   $("batch-submit").disabled = true;
   try {
-    if (batchMode === "roads") {
-      const addr = $("batch-road-address").value.trim();
-      const count = $("batch-road-count").value;
-      const res = await fetch("/api/potholes/suggest?address=" + encodeURIComponent(addr) + "&count=" + encodeURIComponent(count), {
-        cache: "no-store", signal: AbortSignal.timeout(7000)
-      });
-      if (!res.ok) throw new Error("Rough road lookup failed");
-      const data = await res.json();
-      renderBatchList(data.potholes || []);
-    } else {
-      const paramsQ = new URLSearchParams();
-      if ($("batch-district").value) paramsQ.set("district", $("batch-district").value);
-      if ($("batch-tree-query").value.trim()) paramsQ.set("query", $("batch-tree-query").value.trim());
-      paramsQ.set("count", $("batch-tree-count").value);
-      const res = await fetch("/api/trees/suggest?" + paramsQ.toString(), {
-        cache: "no-store", signal: AbortSignal.timeout(6000)
-      });
-      if (!res.ok) throw new Error("Tree lookup failed");
-      const data = await res.json();
-      renderBatchList(data.trees || []);
-    }
+    const paramsQ = new URLSearchParams();
+    if ($("batch-district").value) paramsQ.set("district", $("batch-district").value);
+    if ($("batch-tree-query").value.trim()) paramsQ.set("query", $("batch-tree-query").value.trim());
+    paramsQ.set("count", $("batch-tree-count").value);
+    const res = await fetch("/api/trees/suggest?" + paramsQ.toString(), {
+      cache: "no-store", signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) throw new Error("Tree lookup failed");
+    const data = await res.json();
+    renderBatchList(data.trees || []);
   } catch {
-    showBatchError("Could not load items right now. Please try again.");
+    showBatchError("Could not load trees right now. Please try again.");
     renderBatchList([]);
   }
 }
 
-function setBatchMode(mode) {
-  batchMode = mode === "roads" ? "roads" : "trees";
-  const isRoads = batchMode === "roads";
-  $("batch-tab-trees").classList.toggle("active", !isRoads);
-  $("batch-tab-trees").setAttribute("aria-selected", String(!isRoads));
-  $("batch-tab-roads").classList.toggle("active", isRoads);
-  $("batch-tab-roads").setAttribute("aria-selected", String(isRoads));
-  $("batch-trees-controls").hidden = isRoads;
-  $("batch-roads-controls").hidden = !isRoads;
-  $("batch-amount-label").textContent = isRoads ? "Amount per rough road (€1–€50)" : "Amount per tree (€1–€50)";
-  loadBatchItems();
-}
-
-function openBatchDialog(mode = "trees") {
+function openBatchDialog() {
   if (!currentUser) {
-    pendingSponsor = { kind: "batch", mode };
+    pendingSponsor = { kind: "batch" };
     openAccountDialog({
       tab: "register",
       accountType: "company",
-      subtitle: "Sign in or create an account to sponsor multiple Vienna trees or rough roads in one step."
+      subtitle: "Sign in or create an account to sponsor multiple Vienna street trees in one step."
     });
     return;
   }
@@ -1904,18 +1677,13 @@ function openBatchDialog(mode = "trees") {
   $("batch-amount").value = "10";
   showBatchError("");
   if (!$("batch-dialog").open) $("batch-dialog").showModal();
-  setBatchMode(mode);
+  loadBatchItems();
 }
 
-$("company-batch-btn").onclick = () => openBatchDialog("trees");
-$("batch-roads-btn").onclick = () => openBatchDialog("roads");
-$("batch-tab-trees").onclick = () => setBatchMode("trees");
-$("batch-tab-roads").onclick = () => setBatchMode("roads");
+$("company-batch-btn").onclick = () => openBatchDialog();
 $("batch-load-trees").onclick = loadBatchItems;
-$("batch-load-roads").onclick = loadBatchItems;
 $("batch-district").onchange = loadBatchItems;
 $("batch-tree-count").onchange = loadBatchItems;
-$("batch-road-count").onchange = loadBatchItems;
 $("batch-amount").oninput = updateBatchSummary;
 $("batch-select-all").onclick = () => {
   $("batch-list").querySelectorAll('input[type="checkbox"]').forEach(c => { c.checked = true; });
@@ -1931,23 +1699,19 @@ $("batch-form").onsubmit = async event => {
   showBatchError("");
   const ids = selectedBatchIds();
   if (!ids.length) {
-    showBatchError("Select at least one item.");
+    showBatchError("Select at least one tree.");
     return;
   }
   const amount = Number($("batch-amount").value);
   const company = $("batch-company").value.trim() || null;
   const submit = $("batch-submit");
   submit.disabled = true;
-  const endpoint = batchMode === "roads" ? "/api/account/fix_potholes_batch" : "/api/account/adopt_batch";
-  const body = batchMode === "roads"
-    ? { pothole_ids: ids, amount_per_road: amount, company }
-    : { tree_ids: ids, amount_per_tree: amount, company };
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch("/api/account/adopt_batch", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+      body: JSON.stringify({ tree_ids: ids, amount_per_tree: amount, company })
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
@@ -1970,6 +1734,40 @@ $("batch-form").onsubmit = async event => {
     submit.disabled = false;
   }
 };
+
+/* ── Standalone Tabs (Explore / For Companies) ────────────────────────────── */
+
+function setActiveTab(tab, { updateHash = true, scroll = true } = {}) {
+  const next = stage ? "trees" : (tab === "companies" ? "companies" : "trees");
+  activeTab = next;
+  document.querySelectorAll("[data-panel]").forEach(panel => {
+    panel.hidden = panel.dataset.panel !== next;
+  });
+  document.querySelectorAll("nav [data-tab]").forEach(btn => {
+    if (btn.dataset.tab === next) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
+  toggleMenu(false);
+  if (next === "trees") syncMapSize();
+  if (next === "companies") refreshCompanies();
+  if (updateHash && !stage) {
+    const hash = next === "companies" ? "#companies" : "#explore";
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+  }
+  if (scroll) window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+document.querySelectorAll("[data-tab]").forEach(btn => {
+  btn.onclick = () => setActiveTab(btn.dataset.tab);
+});
+
+window.addEventListener("hashchange", () => {
+  const h = location.hash.replace(/^#/, "");
+  if (h === "companies" && activeTab !== "companies") setActiveTab("companies", { updateHash: false });
+  else if ((h === "explore" || h === "trees" || !h) && activeTab !== "trees") setActiveTab("trees", { updateHash: false });
+});
+
+setActiveTab(location.hash === "#companies" ? "companies" : "trees", { updateHash: false, scroll: false });
 
 fetchAuthConfig();
 fetchMe();

@@ -1,3 +1,5 @@
+const { supabaseRpc, treeByIdLocal } = require("./_lib");
+
 const WALLET = "0xCef1F8719F2c5636fF6557DABb5D19c31904273D";
 const EXPLORER = "https://api.routescan.io/v2/network/testnet/evm/43113/etherscan/api";
 const TREES = "https://data.wien.gv.at/daten/geo";
@@ -141,20 +143,29 @@ module.exports = async (req, res) => {
     return;
   }
   try {
-    const adoptions = certificates(await chainNotes());
+    let adoptions = [];
+    try {
+      const dbCerts = await supabaseRpc("ct_list_all_certificates", {});
+      if (Array.isArray(dbCerts) && dbCerts.length) adoptions = dbCerts;
+    } catch {
+      adoptions = [];
+    }
+    if (!adoptions.length) {
+      adoptions = certificates(await chainNotes()).filter((item) => item.kind !== "pothole");
+    }
     const ids = [...new Set(adoptions.filter((item) => item.kind !== "pothole").map((item) => item.tree_id))].slice(-3);
-    const trees = await Promise.all(ids.map(async (id) => [id, await treeById(id)]));
+    const trees = await Promise.all(ids.map(async (id) => [id, treeByIdLocal(id) || (await treeById(id))]));
     const byId = new Map(trees.filter((pair) => pair[1]));
     for (const item of adoptions) {
       const tree = byId.get(item.tree_id);
       if (!tree || item.kind === "pothole") continue;
-      item.species = tree.species;
-      item.street = tree.street;
-      item.lat = tree.lat;
-      item.lon = tree.lon;
+      item.species = item.species || tree.species;
+      item.street = item.street || tree.street;
+      item.lat = item.lat ?? tree.lat;
+      item.lon = item.lon ?? tree.lon;
     }
     const latest = [...adoptions].reverse().find((item) => item.kind !== "pothole");
-    const tree = latest ? byId.get(latest.tree_id) || null : null;
+    const tree = (latest ? byId.get(latest.tree_id) : null) || treeByIdLocal(313023) || null;
     if (tree) tree.address = tree.street ? `${tree.street}, Wien` : "Wien";
     const body = {
       current_tree: tree,
@@ -168,6 +179,6 @@ module.exports = async (req, res) => {
       res.status(200).json(cache.body);
       return;
     }
-    res.status(200).json({ current_tree: null, current_pothole: null, adoptions: [] });
+    res.status(200).json({ current_tree: treeByIdLocal(313023) || null, current_pothole: null, adoptions: [] });
   }
 };

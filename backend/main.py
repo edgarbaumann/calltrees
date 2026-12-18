@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from backend import auth, potholes, trees
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)
 ADOPTIONS_FILE = Path(os.getenv("ADOPTIONS_FILE") or Path(__file__).resolve().parent / "adoptions.json")  # gitignored
 CRYPTO_TIMEOUT_S = 60  # background limit for one testnet transaction
 TOKENS_PER_HOUR = 60  # LiveKit tokens per hour for the whole team (the tunnel link is public)
@@ -253,7 +253,13 @@ async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
     if tx_url:
         async with STATE_LOCK:
             entry["tx_url"] = str(tx_url)
-            await _save_adoptions()
+            if not auth.using_supabase():
+                await _save_adoptions()
+        if auth.using_supabase() and entry.get("certificate_id"):
+            try:
+                await asyncio.to_thread(auth.update_certificate_tx_supabase, int(entry["certificate_id"]), str(tx_url))
+            except Exception as exc:
+                print(f"adopt #{entry['certificate_id']}: supabase tx update skipped ({_safe_error(exc)})")
         print(f"adopt #{entry['certificate_id']}: on the testnet")
 
 
@@ -627,15 +633,11 @@ async def account_adopt_batch(body: BatchAdoptIn, request: Request) -> dict:
     sponsor = user["name"]
     sponsor_label = f"{sponsor} ({company})" if company else sponsor
     batch_id = f"batch-{uuid.uuid4().hex[:8]}"
-    created: list[dict] = []
-    async with STATE_LOCK:
-        base_id = len(STATE["adoptions"])
-        now_hm = datetime.now().strftime("%H:%M")
-        for idx, tree in enumerate(resolved, start=1):
-            entry = {
-                "certificate_id": base_id + idx,
-                "batch_id": batch_id,
-                "user_id": user["id"],
+    now_hm = datetime.now().strftime("%H:%M")
+    if auth.using_supabase():
+        payload_items = [
+            {
+                "kind": "tree",
                 "tree_id": int(tree["tree_id"]),
                 "species": tree.get("species"),
                 "street": tree.get("street"),
@@ -647,11 +649,36 @@ async def account_adopt_batch(body: BatchAdoptIn, request: Request) -> dict:
                 "tx_url": None,
                 "time": now_hm,
             }
-            STATE["adoptions"].append(entry)
-            created.append(entry)
-        if not await _save_adoptions():
-            del STATE["adoptions"][base_id:]
-            raise HTTPException(503, "Certificates could not be saved.")
+            for tree in resolved
+        ]
+        created = await asyncio.to_thread(auth.create_certificates_supabase, int(user["id"]), batch_id, payload_items)
+        async with STATE_LOCK:
+            STATE["adoptions"].extend(created)
+    else:
+        created = []
+        async with STATE_LOCK:
+            base_id = len(STATE["adoptions"])
+            for idx, tree in enumerate(resolved, start=1):
+                entry = {
+                    "certificate_id": base_id + idx,
+                    "batch_id": batch_id,
+                    "user_id": user["id"],
+                    "tree_id": int(tree["tree_id"]),
+                    "species": tree.get("species"),
+                    "street": tree.get("street"),
+                    "lat": tree.get("lat"),
+                    "lon": tree.get("lon"),
+                    "sponsor": sponsor,
+                    "company": company,
+                    "amount": body.amount_per_tree,
+                    "tx_url": None,
+                    "time": now_hm,
+                }
+                STATE["adoptions"].append(entry)
+                created.append(entry)
+            if not await _save_adoptions():
+                del STATE["adoptions"][base_id:]
+                raise HTTPException(503, "Certificates could not be saved.")
     for entry in created:
         task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
         BACKGROUND.add(task)
@@ -727,9 +754,12 @@ async def account_fix_potholes_batch(body: BatchPotholesIn, request: Request) ->
 async def account_certificates(request: Request, response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     user = await _require_user(request)
-    async with STATE_LOCK:
-        mine = [dict(a) for a in STATE["adoptions"] if _owns_certificate(a, user)]
-    mine.reverse()
+    if auth.using_supabase():
+        mine = await asyncio.to_thread(auth.list_user_certificates_supabase, user)
+    else:
+        async with STATE_LOCK:
+            mine = [dict(a) for a in STATE["adoptions"] if _owns_certificate(a, user)]
+        mine.reverse()
     company_summaries = _summarize_companies(mine, user.get("company")) if user.get("company") else _summarize_companies(mine)
     return {
         "user": user,
@@ -749,23 +779,50 @@ async def account_adopt(body: AccountAdoptIn, request: Request) -> dict:
     company = (body.company or user.get("company") or "").strip() or None
     sponsor = user["name"]
     sponsor_label = f"{sponsor} ({company})" if company else sponsor
-    async with STATE_LOCK:
-        certificate_id = len(STATE["adoptions"]) + 1
-        entry = {
-            "certificate_id": certificate_id,
-            "user_id": user["id"],
-            "tree_id": body.tree_id,
-            "species": tree.get("species"),
-            "street": tree.get("street"),
-            "lat": tree.get("lat"),
-            "lon": tree.get("lon"),
-            "sponsor": sponsor,
-            "company": company,
-            "amount": body.amount,
-            "tx_url": None,
-            "time": datetime.now().strftime("%H:%M"),
-        }
-        await _record_certificate(entry)
+    now_hm = datetime.now().strftime("%H:%M")
+    if auth.using_supabase():
+        created = await asyncio.to_thread(
+            auth.create_certificates_supabase,
+            int(user["id"]),
+            None,
+            [
+                {
+                    "kind": "tree",
+                    "tree_id": body.tree_id,
+                    "species": tree.get("species"),
+                    "street": tree.get("street"),
+                    "lat": tree.get("lat"),
+                    "lon": tree.get("lon"),
+                    "sponsor": sponsor,
+                    "company": company,
+                    "amount": body.amount,
+                    "tx_url": None,
+                    "time": now_hm,
+                }
+            ],
+        )
+        entry = created[0]
+        certificate_id = entry["certificate_id"]
+        async with STATE_LOCK:
+            STATE["adoptions"].append(entry)
+    else:
+        async with STATE_LOCK:
+            certificate_id = len(STATE["adoptions"]) + 1
+            entry = {
+                "certificate_id": certificate_id,
+                "user_id": user["id"],
+                "tree_id": body.tree_id,
+                "species": tree.get("species"),
+                "street": tree.get("street"),
+                "lat": tree.get("lat"),
+                "lon": tree.get("lon"),
+                "sponsor": sponsor,
+                "company": company,
+                "amount": body.amount,
+                "tx_url": None,
+                "time": now_hm,
+            }
+            await _record_certificate(entry)
     task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
     BACKGROUND.add(task)
     task.add_done_callback(BACKGROUND.discard)
@@ -811,8 +868,14 @@ async def account_fix_pothole(body: AccountRoadIn, request: Request) -> dict:
 
 @app.get("/api/companies/impact")
 async def companies_impact() -> dict:
-    async with STATE_LOCK:
-        adoptions = list(STATE["adoptions"])
+    if auth.using_supabase():
+        try:
+            adoptions = await asyncio.to_thread(auth.list_all_certificates_supabase)
+        except Exception:
+            adoptions = []
+    else:
+        async with STATE_LOCK:
+            adoptions = list(STATE["adoptions"])
     companies = _summarize_companies(adoptions)
     return {
         "companies": companies,
@@ -823,7 +886,17 @@ async def companies_impact() -> dict:
 
 
 @app.get("/api/state")
-def state() -> dict:
+async def state() -> dict:
+    if auth.using_supabase():
+        try:
+            adoptions = await asyncio.to_thread(auth.list_all_certificates_supabase)
+            return {
+                "current_tree": STATE["current_tree"],
+                "current_pothole": None,
+                "adoptions": adoptions,
+            }
+        except Exception:
+            pass
     return STATE
 
 
