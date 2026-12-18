@@ -5,8 +5,7 @@ const params = new URLSearchParams(location.search);
 const stage = params.get("stage") === "1";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const staticPreview = location.port === "5500";
-const sample = staticPreview || params.get("data") === "sample.json";
-
+let sample = staticPreview || params.get("data") === "sample.json";
 let previous = null;
 let state = {};
 let road = null;
@@ -17,7 +16,6 @@ let accountCompanyImpact = null;
 let pendingSponsor = null;
 let activeSponsor = null;
 let registerType = "citizen";
-let activeTab = "trees";
 
 document.body.classList.toggle("stage", stage);
 
@@ -41,13 +39,17 @@ function toggleMenu(open) {
 }
 $("menu-toggle").onclick = () => toggleMenu(!$("navigation").classList.contains("shown"));
 document.addEventListener("click", event => {
+  if (!event.target.closest("#data-menu")) $("data-menu").open = false;
   if (!event.target.closest("#menu-toggle")) toggleMenu(false);
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") toggleMenu(false);
+  if (event.key === "Escape") {
+    $("data-menu").open = false;
+    toggleMenu(false);
+  }
 });
 document.querySelectorAll("[data-open]").forEach(button => {
-  button.onclick = () => $(button.dataset.open)?.showModal();
+  button.onclick = () => $(button.dataset.open).showModal();
 });
 document.querySelectorAll("dialog").forEach(dialog => {
   dialog.addEventListener("click", event => {
@@ -69,7 +71,7 @@ function syncCallLinks() {
     link.setAttribute("href", "talk.html" + target.search + target.hash);
   });
   document.querySelectorAll("[data-call-label]").forEach(node => { node.textContent = label; });
-  document.querySelector(".voice")?.setAttribute("aria-label", label);
+  document.querySelector(".voice").setAttribute("aria-label", label);
 }
 
 function setDark(dark) {
@@ -80,7 +82,7 @@ function setDark(dark) {
 try { setDark(localStorage.getItem("tree-theme") === "dark"); } catch { setDark(false); }
 $("theme-toggle").onclick = () => {
   setDark(document.documentElement.dataset.theme !== "dark");
-  try { localStorage.setItem("tree-theme", document.documentElement.dataset.theme); } catch { /* Optional */ }
+  try { localStorage.setItem("tree-theme", document.documentElement.dataset.theme); } catch { /* Storage is optional. */ }
 };
 
 function syncMode() {
@@ -90,13 +92,21 @@ function syncMode() {
   else url.searchParams.delete("data");
   url.searchParams.set("stage", "1");
   $("stage-link").href = url.href;
+  $("sample-toggle").textContent = sample ? "Return to live data" : "Preview sample data";
+  $("sample-toggle").hidden = staticPreview;
 }
 
-function stageStatus(online) {
-  if (!stage) return;
-  const badge = document.querySelector(".stage-status");
-  badge.hidden = false;
-  badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
+function status(online) {
+  $("data-menu").classList.toggle("offline", !online);
+  $("status-text").textContent = online ? (sample ? "Sample" : "Live") : "Retrying";
+  if (stage) {
+    const badge = document.querySelector(".stage-status");
+    badge.hidden = false;
+    badge.textContent = online ? (sample ? "Sample data" : "Live") : "Reconnecting…";
+  }
+  $("updated").textContent = online
+    ? (sample ? "Sample data" : "Updated") + " · " + new Date().toLocaleTimeString("en-GB")
+    : "Reconnecting to " + (sample ? "sample data" : "the server") + "…";
 }
 
 const GENERA = {
@@ -130,26 +140,50 @@ function species(raw = "") {
 }
 
 const hasPoint = obj => Number.isFinite(obj?.lat) && Number.isFinite(obj?.lon);
-const point = obj => [obj.lat, obj.lon];
+const lngLat = obj => [obj.lon, obj.lat];
 
-function renderTree(t) {
-  $("tree-label").textContent = selectedTree ? "Selected tree" : t?.demo ? "Featured tree" : "Current tree";
+// Curated real Vienna trees (verified from ogdwien:BAUMKATOGD / vienna-trees.json.gz)
+const FEATURED_TREES = {
+  5596: { tree_id: 5596, street: "Kärntner Ring", species: "Platanus x acerifolia (Ahornblättrige Platane)", district: 1, planted: 1867, trunk_cm: 385, height: "26-30 m", crown: ">21 m", lat: 48.201614, lon: 16.373492, demo: false },
+  39940: { tree_id: 39940, street: "Hauptallee", species: "Aesculus hippocastanum (Rosskastanie)", district: 2, planted: 1855, trunk_cm: 239, height: "16-20 m", crown: "7-9 m", lat: 48.20851, lon: 16.408484, demo: false },
+  313023: { tree_id: 313023, street: "Argentinierstraße", species: "Fraxinus ornus 'Obelisk' (Säulenblumenesche)", district: 4, planted: 2018, trunk_cm: 25, height: "0-5 m", crown: "0-3 m", lat: 48.195123, lon: 16.373031, demo: false },
+  303658: { tree_id: 303658, street: "Südportalstraße", species: "Ginkgo biloba 'Autumn Gold' (Fächerblattbaum)", district: 2, planted: 2013, trunk_cm: 49, height: "0-5 m", crown: "0-3 m", lat: 48.213227, lon: 16.407238, demo: false }
+};
+
+function syncSitePills() {
+  const activeId = selectedTree ? String(selectedTree.tree_id) : null;
+  document.querySelectorAll(".site-pill").forEach(btn => {
+    const isLive = btn.dataset.site === "live";
+    const active = isLive ? !activeId : btn.dataset.siteId === activeId;
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function renderTree(t, adoptions = state.adoptions || []) {
+  $("tree-label").textContent = selectedTree ? "Selected tree" : t?.demo ? "Demo tree" : "Current tree";
   $("tree-id").textContent = t?.tree_id != null ? "#" + t.tree_id : "";
   $("metrics").hidden = !t;
   $("place").hidden = !t;
-  $("sponsor-tree-btn").disabled = !t?.tree_id;
+  if ($("profile-foot")) $("profile-foot").hidden = !t;
+  if ($("sponsor-tree-btn")) $("sponsor-tree-btn").disabled = !t?.tree_id;
   const sp = species(t?.species);
   const position = Object.hasOwn(specimens, sp.genus) && specimens[sp.genus];
   $("specimen").classList.toggle("botanical", !!position);
   $("specimen").style.backgroundPosition = position || "";
-  $("name").textContent = t ? sp.common : "Choose a tree";
+  $("name").textContent = t ? sp.common : "Ready to talk?";
   $("name").classList.toggle("long", !t || sp.common.length > 10);
   $("latin").textContent = t ? sp.latin : "";
-  $("german").textContent = t ? sp.german : "Tap any tree on the map or search by street name.";
+  $("german").textContent = t ? sp.german : "Say a Vienna address during a call to find a tree.";
   $("open-map").title = (districts[Number(t?.district)] || "Vienna") + " · Open in OpenStreetMap";
   $("open-map").href = hasPoint(t)
     ? "https://www.openstreetmap.org/?mlat=" + t.lat + "&mlon=" + t.lon + "#map=18/" + t.lat + "/" + t.lon
     : "https://www.openstreetmap.org/#map=13/48.2082/16.3738";
+  const tags = $("tree-tags");
+  if (tags) {
+    tags.replaceChildren();
+    tags.hidden = !t;
+  }
+  syncSitePills();
   if (!t) return;
   const location = [t.street || "Vienna"];
   if (t.district) location.push("District " + t.district);
@@ -159,6 +193,25 @@ function renderTree(t) {
   $("height").textContent = t.height || "—";
   $("crown").textContent = t.crown || "—";
   $("trunk").textContent = Number.isFinite(t.trunk_cm) ? t.trunk_cm + " cm" : "—";
+  if (tags) {
+    const distName = districts[Number(t.district)];
+    if (distName) tags.append(el("span", distName, "meta-tag"));
+    const yr = Number(t.planted);
+    if (yr > 1700 && yr <= new Date().getFullYear()) {
+      const age = new Date().getFullYear() - yr;
+      const ageText = age <= 4 ? "Young tree · 4-yr hand care" : age >= 100 ? "Historic · " + age + " yrs" : age + " years old";
+      tags.append(el("span", ageText, "meta-tag"));
+    }
+    const matched = (adoptions || []).filter(a => a.kind !== "pothole" && Number(a.tree_id) === Number(t.tree_id));
+    if (matched.length) {
+      const sum = matched.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+      const badge = el("button", "Adopted · €" + +sum.toFixed(2), "meta-tag meta-adopted");
+      badge.type = "button";
+      badge.onclick = () => $("certificates").showModal();
+      tags.append(badge);
+    }
+    tags.hidden = !tags.children.length;
+  }
 }
 
 function proof(a) {
@@ -173,31 +226,1024 @@ function proof(a) {
   return link;
 }
 
-function renderStageCertificate(list) {
-  if (!stage) return;
-  const certs = $("stage-cert");
+function renderCertificates(list) {
+  $("count").hidden = !list.length;
+  $("count").textContent = list.length;
+  const certs = stage ? $("stage-cert") : $("certs");
   certs.replaceChildren();
   certs.hidden = false;
   if (!list.length) {
-    certs.append(el("strong", "No sponsorships yet"), el("p", "During your call, say “I’d like to adopt you.”"));
+    const empty = el("li", null, "empty");
+    empty.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
+    if (!stage) {
+      const talk = el("a", $("talk").textContent, "text-link");
+      talk.dataset.callLabel = "";
+      talk.setAttribute("href", $("talk").getAttribute("href"));
+      empty.append(talk);
+    }
+    if (stage) certs.append(...empty.childNodes);
+    else certs.append(empty);
+  }
+  const companies = new Map();
+  const entries = stage ? list.slice(-1) : list.slice().reverse();
+  for (const a of entries) {
+    const item = el(stage ? "div" : "li", null, "certificate");
+    const isRoad = a.kind === "pothole";
+    const details = el("div");
+    const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
+    const type = isRoad ? "Rough road" : species(a.species).common;
+    details.append(el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
+      el("strong", sponsor), el("span", [type, a.street].filter(Boolean).join(" · ")));
+    const amount = el("div");
+    amount.append(el("strong", "€" + a.amount + (stage ? " · play money" : "")), proof(a));
+    item.append(details, amount);
+    if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
+    certs.append(item);
+    if (a.company && !isRoad) {
+      if (!companies.has(a.company)) companies.set(a.company, []);
+      companies.get(a.company).push(a);
+    }
+  }
+  const impact = $("impact-root");
+  impact.hidden = !companies.size;
+  impact.replaceChildren(el("h3", "Company impact proof"));
+  for (const [company, records] of companies) {
+    const count = new Set(records.map(a => a.tree_id)).size;
+    const sum = records.reduce((total, a) => total + Number(a.amount), 0);
+    impact.append(el("strong", company + " · €" + +sum.toFixed(2) + " in play money"),
+      el("p", "Funds the care of " + count + " Vienna street tree" + (count === 1 ? "" : "s") + " in this simulation."));
+    for (const a of records) {
+      const row = el("div", species(a.species).common + " · " + a.street + " ");
+      row.append(proof(a));
+      impact.append(row);
+    }
+  }
+  impact.append(el("p", "The blockchain records the payment, tree number and time. The tree’s condition is unknown.", "hint"));
+
+  const inlineCerts = $("inline-certs");
+  const summary = $("inline-certs-summary");
+  const statCerts = $("stat-certs");
+  const statCertsSub = $("stat-certs-sub");
+  if (statCerts) {
+    const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+    statCerts.textContent = list.length ? list.length + " · €" + +total.toFixed(2) : "0";
+    if (statCertsSub) statCertsSub.textContent = list.length ? "Avalanche Fuji · Play money" : "Adopt a tree during a call";
+  }
+  if (inlineCerts) {
+    inlineCerts.replaceChildren();
+    if (summary) {
+      if (list.length) {
+        const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+        summary.textContent = list.length + (list.length === 1 ? " certificate · €" : " certificates · €") + +total.toFixed(2);
+        summary.hidden = false;
+      } else {
+        summary.hidden = true;
+      }
+    }
+    if (!list.length) {
+      const empty = el("li", null, "empty-compact");
+      empty.append(el("strong", "No adoptions yet"), el("span", "Say “I’d like to adopt you” during a call to mint a public Fuji proof."));
+      inlineCerts.append(empty);
+    } else {
+      for (const a of list.slice(-3).reverse()) {
+        const item = el("li", null, "certificate");
+        const isRoad = a.kind === "pothole";
+        const details = el("div");
+        const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
+        const type = isRoad ? "Rough road" : species(a.species).common;
+        details.append(
+          el("small", "#" + a.certificate_id + (a.time ? " · " + a.time : "")),
+          el("strong", sponsor),
+          el("span", [type, a.street].filter(Boolean).join(" · "))
+        );
+        const amount = el("div");
+        amount.append(el("strong", "€" + a.amount), proof(a));
+        item.append(details, amount);
+        if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
+        inlineCerts.append(item);
+      }
+    }
+  }
+}
+
+function renderLog(t, list, hole) {
+  const log = $("agent");
+  const inlineLog = $("inline-agent");
+  log.replaceChildren();
+  if (inlineLog) inlineLog.replaceChildren();
+  const items = [];
+  function step(label, text, adoption) {
+    items.push({ label, text, adoption });
+    const li = el("li");
+    li.append(el("strong", label), document.createTextNode(text));
+    if (adoption) li.append(" ", proof(adoption));
+    log.append(li);
+  }
+  if (t?.address) step("Heard address", t.address);
+  if (t) step("Vienna tree register", t.demo ? "Using a demo tree." : [species(t.species).common, t.street].filter(Boolean).join(" · "));
+  if (hole) step(hole.demo ? "Example rough road" : "OpenStreetMap rough road", hole.street || "Unnamed street");
+  for (const a of list.slice(-3).reverse()) step("Certificate #" + a.certificate_id, "Sponsored by " + a.sponsor + ".", a);
+  if (!log.children.length) step("Waiting for a call", "Lookups and adoptions will appear here.");
+  if (inlineLog) {
+    for (const s of items.slice(0, 4)) {
+      const li = el("li");
+      li.append(el("strong", s.label));
+      const body = el("span", s.text);
+      if (s.adoption) body.append(" ", proof(s.adoption));
+      li.append(body);
+      inlineLog.append(li);
+    }
+  }
+}
+
+// The profile and certificates work independently of the map CDN and tile service.
+let map, mapReady = false, hoverPopup, treeMarker, currentPoint;
+let overlayMarkers = [];
+let is3D = true;
+let THREE = null;
+const renderedTreeItems = new Map();
+let lastTreesGeoJSON = { type: "FeatureCollection", features: [] };
+const threeState = {
+  visible: true,
+  lngLat: null,
+  treeKey: null,
+  scene: null,
+  camera: null,
+  renderer: null,
+  treeGroup: null,
+  canopyGroup: null,
+  ringMesh: null,
+  layerAdded: false
+};
+const mapStage = document.querySelector(".map-stage");
+const mapDialog = $("large-map");
+const vienna = [16.3738, 48.2082];
+const DEFAULT_PITCH = 58;
+const DEFAULT_BEARING = -22;
+
+function parseMetricMeters(raw, fallback) {
+  const nums = String(raw || "").match(/\d+(?:[.,]\d+)?/g);
+  if (!nums || !nums.length) return fallback;
+  const vals = nums.map(n => Number(n.replace(",", "."))).filter(Number.isFinite);
+  if (!vals.length) return fallback;
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+function treePalette(genus) {
+  if (genus === "Ginkgo") return [0xc28a1d, 0xdba531, 0xebc254];
+  if (["Prunus", "Magnolia", "Hibiscus", "Malus"].includes(genus)) return [0x2a764b, 0x459966, 0xe29fb2];
+  if (genus === "Acer") return [0x1d643d, 0x36854d, 0x64ad57];
+  return [0x165235, 0x28784c, 0x489e62];
+}
+
+function disposeObject(obj) {
+  if (!obj) return;
+  obj.traverse(child => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+      else child.material.dispose();
+    }
+  });
+}
+
+function buildThreeTree(t) {
+  if (!THREE || !threeState.scene) return;
+  if (threeState.treeGroup) {
+    threeState.scene.remove(threeState.treeGroup);
+    disposeObject(threeState.treeGroup);
+    threeState.treeGroup = null;
+    threeState.canopyGroup = null;
+    threeState.ringMesh = null;
+  }
+  if (!hasPoint(t)) return;
+
+  const sp = species(t.species);
+  const colors = treePalette(sp.genus);
+  const rawHeight = parseMetricMeters(t.height, 8);
+  const rawCrown = parseMetricMeters(t.crown, 4);
+  const totalHeight = Math.max(7.5, Math.min(26, rawHeight * 1.15 + 3.2));
+  const crownRadius = Math.max(2.7, Math.min(9.5, rawCrown * 0.72 + 1.4));
+  const trunkRadius = Number.isFinite(t.trunk_cm)
+    ? Math.max(0.32, Math.min(1.05, (t.trunk_cm / 100 / Math.PI) * 2.2))
+    : Math.max(0.36, crownRadius * 0.14);
+  const trunkHeight = totalHeight * 0.48;
+
+  const group = new THREE.Group();
+
+  // Warm golden ground beacon ring + soft glow disc
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xf9bc41, transparent: true, opacity: 0.85, side: THREE.DoubleSide
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(crownRadius * 0.78, crownRadius * 1.06, 40), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.22;
+  group.add(ring);
+
+  const discMat = new THREE.MeshBasicMaterial({
+    color: 0xf9bc41, transparent: true, opacity: 0.22, side: THREE.DoubleSide
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(crownRadius * 0.78, 36), discMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.16;
+  group.add(disc);
+
+  // Sculpted trunk + root flare + two primary branches
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3e28, roughness: 0.92, metalness: 0.02, flatShading: true, side: THREE.DoubleSide
+  });
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(trunkRadius * 0.62, trunkRadius * 1.28, trunkHeight, 10),
+    barkMat
+  );
+  trunk.position.y = trunkHeight / 2;
+  group.add(trunk);
+
+  const limbGeo = new THREE.CylinderGeometry(trunkRadius * 0.28, trunkRadius * 0.48, trunkHeight * 0.45, 7);
+  const limb1 = new THREE.Mesh(limbGeo, barkMat);
+  limb1.position.set(trunkRadius * 0.9, trunkHeight * 0.82, trunkRadius * 0.3);
+  limb1.rotation.z = -0.48;
+  group.add(limb1);
+
+  const limb2 = new THREE.Mesh(limbGeo, barkMat);
+  limb2.position.set(-trunkRadius * 0.8, trunkHeight * 0.78, -trunkRadius * 0.4);
+  limb2.rotation.z = 0.44;
+  limb2.rotation.x = -0.25;
+  group.add(limb2);
+
+  // Layered botanical canopy (handcrafted architectural low-poly aesthetic)
+  const canopy = new THREE.Group();
+  canopy.position.y = trunkHeight;
+  const lobes = [
+    { x: 0, y: crownRadius * 0.68, z: 0, r: crownRadius * 0.92, c: colors[1], sy: 1.04 },
+    { x: crownRadius * 0.48, y: crownRadius * 0.36, z: crownRadius * 0.26, r: crownRadius * 0.66, c: colors[0], sy: 0.94 },
+    { x: -crownRadius * 0.5, y: crownRadius * 0.42, z: crownRadius * 0.2, r: crownRadius * 0.64, c: colors[2], sy: 0.96 },
+    { x: crownRadius * 0.14, y: crownRadius * 0.32, z: -crownRadius * 0.5, r: crownRadius * 0.62, c: colors[0], sy: 0.92 },
+    { x: -crownRadius * 0.12, y: crownRadius * 1.12, z: -crownRadius * 0.08, r: crownRadius * 0.58, c: colors[2], sy: 0.98 }
+  ];
+  for (const lobe of lobes) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: lobe.c, roughness: 0.78, metalness: 0.02, flatShading: true, side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(lobe.r, 1), mat);
+    mesh.position.set(lobe.x, lobe.y, lobe.z);
+    mesh.scale.set(1, lobe.sy, 1);
+    canopy.add(mesh);
+  }
+  group.add(canopy);
+
+  threeState.scene.add(group);
+  threeState.treeGroup = group;
+  threeState.canopyGroup = canopy;
+  threeState.ringMesh = ring;
+}
+
+function updateThreeTree(t) {
+  if (!hasPoint(t)) {
+    threeState.lngLat = null;
+    threeState.treeKey = null;
+    if (threeState.treeGroup && threeState.scene) {
+      threeState.scene.remove(threeState.treeGroup);
+      disposeObject(threeState.treeGroup);
+      threeState.treeGroup = null;
+      threeState.canopyGroup = null;
+      threeState.ringMesh = null;
+    }
+    map?.triggerRepaint();
     return;
   }
-  const a = list[list.length - 1];
-  const item = el("div", null, "certificate");
-  const isRoad = a.kind === "pothole";
-  const details = el("div");
-  const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
-  const type = isRoad ? "Rough road" : species(a.species).common;
-  details.append(
-    el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
-    el("strong", sponsor),
-    el("span", [type, a.street].filter(Boolean).join(" · "))
-  );
-  const amount = el("div");
-  amount.append(el("strong", "€" + a.amount + " · play money"), proof(a));
-  item.append(details, amount);
-  certs.append(item);
+  threeState.lngLat = lngLat(t);
+  const nextKey = [t.tree_id, t.species, t.height, t.crown, t.trunk_cm].join("|");
+  if (nextKey !== threeState.treeKey) {
+    threeState.treeKey = nextKey;
+    buildThreeTree(t);
+  }
+  map?.triggerRepaint();
 }
+
+function attachThreeLayer() {
+  if (!map || !THREE || threeState.layerAdded) return;
+  const customLayer = {
+    id: "three-hero-tree",
+    type: "custom",
+    renderingMode: "3d",
+    onAdd(mapInstance, gl) {
+      threeState.camera = new THREE.Camera();
+      threeState.scene = new THREE.Scene();
+
+      const ambient = new THREE.AmbientLight(0xfff9ec, 1.35);
+      const sun = new THREE.DirectionalLight(0xfff6dd, 1.8);
+      sun.position.set(40, 90, 60);
+      const fill = new THREE.DirectionalLight(0xbbe0cc, 0.75);
+      fill.position.set(-50, 35, -40);
+      threeState.scene.add(ambient, sun, fill);
+
+      threeState.renderer = new THREE.WebGLRenderer({
+        canvas: mapInstance.getCanvas(),
+        context: gl,
+        antialias: true
+      });
+      threeState.renderer.autoClear = false;
+      threeState.treeKey = null;
+      updateThreeTree(displayedTree());
+    },
+    render(gl, args) {
+      if (!threeState.visible || !threeState.lngLat || !threeState.treeGroup) return;
+      const raw = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix) || args;
+      if (!raw) return;
+
+      const mc = maplibregl.MercatorCoordinate.fromLngLat(threeState.lngLat, 0);
+      const scale = mc.meterInMercatorCoordinateUnits();
+      const modelMatrix = new THREE.Matrix4()
+        .makeTranslation(mc.x, mc.y, mc.z)
+        .scale(new THREE.Vector3(scale, -scale, scale))
+        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+
+      threeState.camera.projectionMatrix = new THREE.Matrix4().fromArray(raw).multiply(modelMatrix);
+      threeState.renderer.resetState();
+      threeState.renderer.render(threeState.scene, threeState.camera);
+    }
+  };
+  try {
+    map.addLayer(customLayer);
+    threeState.layerAdded = true;
+  } catch (err) {
+    console.error("Three.js layer skipped:", err);
+  }
+}
+
+function showTip(coords, node) {
+  if (!map || !hoverPopup) return;
+  hoverPopup.setLngLat(coords).setDOMContent(node).addTo(map);
+}
+function hideTip() {
+  if (hoverPopup) hoverPopup.remove();
+}
+
+function applyExtrusionVisibility() {
+  if (!map || !mapReady) return;
+  const vis = is3D ? "visible" : "none";
+  const layers = map.getStyle()?.layers || [];
+  for (const layer of layers) {
+    if (layer.type === "fill-extrusion") {
+      try { map.setLayoutProperty(layer.id, "visibility", vis); } catch { /* ignore */ }
+    }
+  }
+}
+
+function syncModeButtons() {
+  const b2 = $("mode-2d"), b3 = $("mode-3d");
+  if (b2) b2.setAttribute("aria-pressed", String(!is3D));
+  if (b3) b3.setAttribute("aria-pressed", String(is3D));
+  mapStage.classList.toggle("is-2d", !is3D);
+}
+
+function setViewMode(enable3D, animate = true) {
+  is3D = !!enable3D;
+  threeState.visible = is3D;
+  syncModeButtons();
+  applyExtrusionVisibility();
+  if (!map) return;
+  movingByHand = true;
+  centering = true;
+  try {
+    const opts = {
+      pitch: is3D ? DEFAULT_PITCH : 0,
+      bearing: is3D ? (Math.abs(map.getBearing()) < 1 ? DEFAULT_BEARING : map.getBearing()) : 0,
+      duration: animate && !reduce ? 520 : 0
+    };
+    map.easeTo(opts);
+  } finally {
+    centering = false;
+  }
+  map.triggerRepaint();
+}
+
+// A map selection belongs to this page. The agent can keep updating its live tree.
+const displayedTree = () => selectedTree || state.current_tree;
+let indexWorker, indexReady = false, viewRequest = 0, searchRequest = 0;
+let movingByHand = false, centering = false;
+let queryTimer = null, lastQueryAt = 0;
+function selectTree(tree, locate = false) {
+  closeFinder();
+  hideTip();
+  selectedTree = tree;
+  const url = new URL(location.href);
+  if (tree) url.searchParams.set("tree", tree.tree_id);
+  else url.searchParams.delete("tree");
+  history.replaceState(null, "", url);
+  syncMode();
+  $("selection").hidden = !tree;
+  $("follow-live").textContent = sample ? "Reset" : "Back to live";
+  if (tree) {
+    $("chosen-name").textContent = species(tree.species).common + " · #" + tree.tree_id;
+    $("chosen-street").textContent = tree.street || "Vienna";
+    if (tree.planted) $("chosen-street").append(el("span", " · Planted " + tree.planted));
+  }
+  renderTree(displayedTree());
+  movingByHand = true;
+  drawMap();
+  if (locate || !tree) {
+    movingByHand = false;
+    focusOn(displayedTree());
+  } else {
+    revealSelection(!reduce);
+  }
+}
+
+function revealSelection(animate) {
+  if (!map || !hasPoint(selectedTree)) return;
+  const pt = map.project(lngLat(selectedTree));
+  const rect = map.getContainer().getBoundingClientRect();
+  const bottomPad = mapStage.clientWidth < 610 ? 130 : 95;
+  const clear = pt.x > 64 && pt.x < rect.width - 90 && pt.y > 110 && pt.y < rect.height - bottomPad;
+  if (!clear) {
+    map.easeTo({ center: lngLat(selectedTree), duration: animate ? 420 : 0 });
+  }
+}
+
+function queryMap() {
+  if (!indexReady || stage || !map || !map.getZoom()) return;
+  lastQueryAt = performance.now();
+  const b = map.getBounds();
+  const rect = map.getContainer().getBoundingClientRect();
+  indexWorker.postMessage({ type: "view", serial: ++viewRequest,
+    bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+    width: rect.width || 600, height: rect.height || 400, zoom: map.getZoom(),
+    touch: matchMedia("(pointer: coarse)").matches, selected: Number(displayedTree()?.tree_id) });
+}
+
+function scheduleQueryMap() {
+  if (!indexReady || stage || !map) return;
+  const wait = 110 - (performance.now() - lastQueryAt);
+  if (wait <= 0) {
+    clearTimeout(queryTimer);
+    queryTimer = null;
+    queryMap();
+  } else if (!queryTimer) {
+    queryTimer = setTimeout(() => {
+      queryTimer = null;
+      queryMap();
+    }, wait);
+  }
+}
+
+const countFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+function setupTreeLayers() {
+  if (!map || map.getSource("vienna-trees")) return;
+  map.addSource("vienna-trees", { type: "geojson", data: lastTreesGeoJSON });
+
+  map.addLayer({
+    id: "trees-points",
+    type: "circle",
+    source: "vienna-trees",
+    filter: ["!", ["get", "isGroup"]],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 4.5, 16, 7.5, 18, 10, 20, 12],
+      "circle-color": ["case", ["get", "sponsored"], "#9e621f", "#2f854d"],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": ["case", ["get", "sponsored"], "#fff6cc", "#ffffff"]
+    }
+  });
+
+  map.addLayer({
+    id: "trees-clusters",
+    type: "circle",
+    source: "vienna-trees",
+    filter: ["get", "isGroup"],
+    paint: {
+      "circle-radius": ["step", ["get", "count"], 13, 10, 15, 100, 19, 1000, 22],
+      "circle-color": "#146043",
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#ffffff"
+    }
+  });
+
+  map.addLayer({
+    id: "trees-cluster-labels",
+    type: "symbol",
+    source: "vienna-trees",
+    filter: ["get", "isGroup"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 12,
+      "text-font": ["Noto Sans Bold"],
+      "text-allow-overlap": true,
+      "text-ignore-placement": true
+    },
+    paint: {
+      "text-color": "#ffffff"
+    }
+  });
+
+  const interactiveLayers = ["trees-points", "trees-clusters"];
+  for (const layerId of interactiveLayers) {
+    map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; hideTip(); });
+    map.on("mousemove", layerId, e => {
+      const f = e.features?.[0];
+      if (!f) return;
+      showTip(f.geometry.coordinates, el("span", f.properties.hint || ""));
+    });
+    map.on("click", layerId, e => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const item = renderedTreeItems.get(Number(f.properties.idx));
+      if (!item) return;
+      hideTip();
+      if (!(item.count > 1)) return selectTree(item);
+      if (item.ids && item.ids.length) {
+        openFinder();
+        indexWorker.postMessage({ type: "pick", ids: item.ids, serial: ++searchRequest });
+      } else {
+        movingByHand = true;
+        map.easeTo({
+          center: lngLat(item),
+          zoom: Math.min(20.5, map.getZoom() + (map.getZoom() >= 18 ? 1 : 2)),
+          duration: reduce ? 0 : 420
+        });
+      }
+    });
+  }
+}
+
+function paintTrees(items) {
+  const adoptions = new Map((state.adoptions || []).filter(a => a.kind !== "pothole").map(a => [Number(a.tree_id), a]));
+  renderedTreeItems.clear();
+  const features = [];
+  let anyAdopted = false;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const group = item.count > 1;
+    const sponsored = !group && adoptions.get(item.tree_id);
+    const name = group ? item.count.toLocaleString("en-GB") + " trees" :
+      [species(item.species).common, item.street, "#" + item.tree_id].join(" · ");
+    const hint = group ? name + (item.ids?.length ? " · Choose one" : " · Zoom in") :
+      name + (sponsored ? " · Adopted by " + sponsored.sponsor : "");
+    const label = group ? countFormat.format(item.count).toLowerCase() : "";
+    renderedTreeItems.set(i, item);
+    features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: lngLat(item) },
+      properties: { idx: i, isGroup: group, count: item.count || 1, label, sponsored: !!sponsored, hint }
+    });
+    anyAdopted ||= !!sponsored;
+  }
+  lastTreesGeoJSON = { type: "FeatureCollection", features };
+  const src = map && mapReady ? map.getSource("vienna-trees") : null;
+  if (src) src.setData(lastTreesGeoJSON);
+  $("adopted-key").hidden = !anyAdopted;
+  $("legend").hidden = !anyAdopted && $("road-key").hidden;
+}
+
+function resultList(items) {
+  const results = $("tree-results");
+  results.replaceChildren();
+  if (!items.length) results.append(el("p", "No trees found. Try a street name or tree number."));
+  for (const tree of items) {
+    const button = el("button", species(tree.species).common + " · #" + tree.tree_id);
+    button.append(el("small", [tree.street, districts[tree.district]].filter(Boolean).join(" · ")));
+    button.onclick = () => selectTree(tree, true);
+    results.append(button);
+  }
+  results.scrollTop = 0;
+}
+
+function openFinder() {
+  $("tree-finder").hidden = false;
+  $("find-trees").setAttribute("aria-expanded", "true");
+  $("tree-query").value = "";
+  $("tree-results").replaceChildren(el("p", "Try “Hauptallee” or #313023."));
+  $("tree-query").focus({ preventScroll: true });
+}
+function closeFinder() {
+  ++searchRequest;
+  $("tree-finder").hidden = true;
+  $("find-trees").setAttribute("aria-expanded", "false");
+}
+function searchTrees() {
+  const query = $("tree-query").value.trim();
+  const serial = ++searchRequest;
+  if (!indexReady || query.length < 2) {
+    $("tree-results").replaceChildren(el("p", !indexReady ? "Loading the register…" : "Enter at least two characters."));
+    return;
+  }
+  const c = map ? map.getCenter() : { lat: 48.2082, lng: 16.3738 };
+  indexWorker.postMessage({ type: "search", serial, query, center: { lat: c.lat, lng: c.lng } });
+}
+
+function bootTreeWorker() {
+  if (indexWorker || (stage && !params.has("tree"))) return;
+  function unavailable() {
+    indexReady = false;
+    $("tree-message").textContent = "Tree register unavailable. Showing live locations only.";
+    $("tree-message").hidden = false;
+    $("find-trees").hidden = true;
+    closeFinder();
+    drawMap();
+  }
+  try {
+    indexWorker = new Worker("tree-index.js");
+    indexWorker.onerror = unavailable;
+    indexWorker.onmessage = ({ data }) => {
+      if (data.type === "unavailable") return unavailable();
+      if (data.type === "ready") {
+        indexReady = true;
+        if (data.total && $("stat-indexed")) $("stat-indexed").textContent = data.total.toLocaleString("en-GB");
+        if (map && mapReady) {
+          drawMap();
+          queryMap();
+        }
+        if (params.get("tree")) indexWorker.postMessage({ type: "pick", ids: [Number(params.get("tree"))], serial: 0 });
+        if ($("tree-query").value) searchTrees();
+      }
+      if (data.type === "view" && data.serial === viewRequest) paintTrees(data.items);
+      if (data.type === "pick" && data.serial === 0) {
+        if (data.items[0] && !selectedTree) selectTree(data.items[0], true);
+      } else if (["search", "pick"].includes(data.type) && data.serial === searchRequest) {
+        resultList(data.items);
+      }
+    };
+  } catch { unavailable(); }
+}
+
+function startExplorer() {
+  map.on("move", scheduleQueryMap);
+  map.on("moveend", queryMap);
+  map.on("resize", queryMap);
+  map.on("dragstart", () => { movingByHand = true; closeFinder(); hideTip(); });
+  map.on("rotatestart", () => { if (!centering) movingByHand = true; closeFinder(); hideTip(); });
+  map.on("pitchstart", () => { if (!centering) movingByHand = true; });
+  map.on("zoomstart", () => { if (!centering) movingByHand = true; });
+  map.on("click", e => {
+    const hits = mapReady && map.getLayer("trees-points")
+      ? map.queryRenderedFeatures(e.point, { layers: ["trees-points", "trees-clusters"] })
+      : [];
+    if (!hits.length) { closeFinder(); hideTip(); }
+  });
+  $("follow-live").onclick = () => selectTree(null);
+  $("find-trees").onclick = openFinder;
+  $("close-finder").onclick = () => { closeFinder(); $("find-trees").focus({ preventScroll: true }); };
+  $("tree-query").oninput = searchTrees;
+  $("tree-finder").onkeydown = event => {
+    if (event.key === "Escape") { event.preventDefault(); $("close-finder").click(); }
+    if (event.target === $("tree-query") && event.key === "Enter") $("tree-results").querySelector("button")?.click();
+    if (event.target === $("tree-query") && event.key === "ArrowDown") $("tree-results").querySelector("button")?.focus();
+  };
+  $("all-vienna").onclick = () => {
+    movingByHand = true;
+    map.fitBounds([[16.18, 48.12], [16.59, 48.33]], {
+      padding: 20, pitch: is3D ? 36 : 0, bearing: 0, duration: reduce ? 0 : 700
+    });
+  };
+  document.querySelectorAll(".site-pill").forEach(btn => {
+    btn.onclick = () => {
+      if (btn.dataset.site === "live") {
+        selectTree(null);
+      } else {
+        const tree = FEATURED_TREES[Number(btn.dataset.siteId)];
+        if (tree) selectTree(tree, true);
+      }
+    };
+  });
+  bootTreeWorker();
+}
+
+function showMapNotice(show) {
+  $("map-note").hidden = !show;
+  mapStage.classList.toggle("unavailable", show);
+}
+
+async function initMap() {
+  if (!window.maplibregl || map) return;
+  try {
+    map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: vienna,
+      zoom: 15.8,
+      pitch: is3D ? DEFAULT_PITCH : 0,
+      bearing: is3D ? DEFAULT_BEARING : 0,
+      minZoom: 10,
+      maxZoom: 20.5,
+      maxPitch: 75,
+      dragRotate: true,
+      pitchWithRotate: true,
+      touchZoomRotate: true,
+      touchPitch: true,
+      attributionControl: false,
+      canvasContextAttributes: { antialias: true }
+    });
+  } catch (err) {
+    console.error("MapLibre init failed:", err);
+    showMapNotice(true);
+    return;
+  }
+
+  hoverPopup = new maplibregl.Popup({
+    closeButton: false, closeOnClick: false, offset: 18, className: "tree-tip"
+  });
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+  if (!stage) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+  syncModeButtons();
+
+  let deadline = setTimeout(() => { if (!mapReady) showMapNotice(true); }, 8000);
+  map.on("load", async () => {
+    clearTimeout(deadline);
+    mapReady = true;
+    showMapNotice(false);
+    applyExtrusionVisibility();
+    setupTreeLayers();
+    queryMap();
+    try {
+      THREE = await import("three");
+      attachThreeLayer();
+    } catch (err) {
+      console.error("Three.js CDN unavailable – continuing with 3D buildings:", err);
+    }
+    drawMap();
+  });
+  map.on("error", () => {
+    if (!mapReady) showMapNotice(true);
+  });
+  map.on("moveend", updateLegend);
+  map.on("pitchend", () => {
+    const tilted = map.getPitch() > 8;
+    if (tilted !== is3D) {
+      is3D = tilted;
+      threeState.visible = is3D;
+      syncModeButtons();
+      applyExtrusionVisibility();
+      map.triggerRepaint();
+    }
+  });
+
+  if (!stage || params.has("tree")) startExplorer();
+  drawMap();
+  new ResizeObserver(() => map?.resize()).observe($("map"));
+}
+
+function focusOn(item) {
+  if (!map) return;
+  const target = hasPoint(item) ? lngLat(item) : vienna;
+  const zoom = hasPoint(item) ? (stage ? 17.5 : 18.0) : 13.5;
+  const pitch = is3D ? (hasPoint(item) ? 58 : 42) : 0;
+  const bearing = is3D ? (Math.abs(map.getBearing()) < 1 ? DEFAULT_BEARING : map.getBearing()) : 0;
+  centering = true;
+  try {
+    if (reduce || !mapReady) map.jumpTo({ center: target, zoom, pitch, bearing });
+    else map.flyTo({ center: target, zoom, pitch, bearing, duration: 1050, essential: true });
+  } finally {
+    centering = false;
+  }
+}
+
+function updateLegend() {
+  if (!map) return;
+  const bounds = map.getBounds();
+  const visible = item => hasPoint(item) && bounds.contains(lngLat(item));
+  const awayFromTree = item => item.tree_id !== displayedTree()?.tree_id;
+  if (!indexReady || stage) $("adopted-key").hidden = !(state.adoptions || []).some(a => visible(a) && awayFromTree(a));
+  $("road-key").hidden = !visible(road);
+  $("legend").hidden = $("adopted-key").hidden && $("road-key").hidden;
+}
+
+function clearOverlayMarkers() {
+  for (const m of overlayMarkers) m.remove();
+  overlayMarkers = [];
+}
+
+function drawMap() {
+  if (!map) return;
+  const t = displayedTree();
+  const key = hasPoint(t) ? lngLat(t).join() : "city";
+  if (key !== currentPoint && (!movingByHand || stage)) focusOn(t);
+  currentPoint = key;
+
+  updateThreeTree(t);
+  clearOverlayMarkers();
+
+  const selected = [];
+  for (const a of state.adoptions || []) {
+    if (!hasPoint(a) || a.kind === "pothole") continue;
+    const label = "#" + a.certificate_id + " · " + a.sponsor + (a.company ? " for " + a.company : "");
+    if (hasPoint(t) && a.tree_id === t.tree_id) {
+      selected.push(label);
+      continue;
+    }
+    if (indexReady && !stage) continue;
+    const dot = el("button", null, "map-dot adopted");
+    dot.type = "button";
+    dot.setAttribute("aria-label", label);
+    const coords = lngLat(a);
+    dot.addEventListener("mouseenter", () => showTip(coords, el("span", label)));
+    dot.addEventListener("mouseleave", hideTip);
+    dot.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!stage) selectTree(a);
+    });
+    overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
+  }
+  if (hasPoint(road)) {
+    const dot = el("button", null, "map-dot road");
+    dot.type = "button";
+    const roadLabel = "Rough road · " + (road.street || "Vienna");
+    dot.setAttribute("aria-label", roadLabel);
+    const coords = lngLat(road);
+    dot.addEventListener("mouseenter", () => showTip(coords, el("span", roadLabel)));
+    dot.addEventListener("mouseleave", hideTip);
+    overlayMarkers.push(new maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(coords).addTo(map));
+  }
+
+  if (hasPoint(t)) {
+    const coords = lngLat(t);
+    const tipLabel = el("div", species(t.species).common + " · " + (t.street || "Vienna"));
+    selected.forEach(text => tipLabel.append(el("div", text)));
+    if (!treeMarker) {
+      const wrap = el("div", null, "tree-pin");
+      const pin = el("div", null, "pin");
+      const logo = el("img");
+      logo.src = "assets/tree.svg";
+      logo.alt = "";
+      pin.append(logo);
+      wrap.append(pin);
+      wrap.addEventListener("click", event => {
+        event.stopPropagation();
+        if (stage) return;
+        if (!selectedTree) selectTree(displayedTree());
+        else map.easeTo({ center: lngLat(selectedTree), zoom: Math.min(20.5, map.getZoom() + 1), duration: reduce ? 0 : 400 });
+      });
+      treeMarker = new maplibregl.Marker({ element: wrap, anchor: "bottom", offset: [0, -6] }).setLngLat(coords).addTo(map);
+    } else {
+      treeMarker.setLngLat(coords);
+    }
+    const elem = treeMarker.getElement();
+    elem.setAttribute("aria-label", species(t.species).common + " · #" + t.tree_id);
+    elem.onmouseenter = () => showTip(coords, tipLabel.cloneNode(true));
+    elem.onmouseleave = hideTip;
+  } else if (treeMarker) {
+    treeMarker.remove();
+    treeMarker = null;
+  }
+  updateLegend();
+  queryMap();
+}
+
+$("mode-2d").onclick = () => setViewMode(false, true);
+$("mode-3d").onclick = () => setViewMode(true, true);
+$("rotate-left").onclick = () => {
+  if (!map) return;
+  movingByHand = true;
+  map.easeTo({ bearing: map.getBearing() - 45, duration: reduce ? 0 : 420 });
+};
+$("rotate-right").onclick = () => {
+  if (!map) return;
+  movingByHand = true;
+  map.easeTo({ bearing: map.getBearing() + 45, duration: reduce ? 0 : 420 });
+};
+$("center-map").onclick = () => {
+  movingByHand = false;
+  closeFinder();
+  focusOn(displayedTree());
+};
+function syncMapSize() {
+  if (!map) return;
+  map.resize();
+  requestAnimationFrame(() => {
+    map?.resize();
+    queryMap();
+    map?.triggerRepaint();
+  });
+  setTimeout(() => {
+    map?.resize();
+    queryMap();
+    map?.triggerRepaint();
+  }, 180);
+}
+$("expand-map").onclick = () => {
+  if (mapDialog.open) return mapDialog.close();
+  closeFinder();
+  hideTip();
+  mapDialog.append(mapStage);
+  icon($("expand-map"), "close", "Exit fullscreen map");
+  mapDialog.showModal();
+  syncMapSize();
+};
+mapDialog.onclose = () => {
+  const keepSelectionVisible = selectedTree && map?.getBounds().contains(lngLat(selectedTree));
+  closeFinder();
+  hideTip();
+  $("map-holder").append(mapStage);
+  icon($("expand-map"), "expand", "Fullscreen map");
+  syncMapSize();
+  if (keepSelectionVisible) revealSelection(false);
+  $("expand-map").focus({ preventScroll: true });
+};
+bootTreeWorker();
+if (window.maplibregl) initMap();
+else {
+  $("maplibre").addEventListener("load", initMap);
+  $("maplibre").addEventListener("error", () => showMapNotice(true));
+  setTimeout(() => { if (!map) showMapNotice(true); }, 5500);
+}
+
+function renderRoad(hole) {
+  road = hole;
+  $("show-road").hidden = !hasPoint(hole);
+  if ($("sponsor-road-btn")) $("sponsor-road-btn").hidden = !hole?.pothole_id;
+  const result = $("pothole-result");
+  result.replaceChildren();
+  if (!hole) return;
+  result.append(el("strong", (hole.demo ? "Example · " : "") + (hole.street || "Unnamed street")),
+    el("div", (hole.kind || "Rough surface") + (Number.isFinite(hole.distance_m) ? " · " + hole.distance_m + " m away" : "")),
+    el("p", "You can ask the tree to donate play money for this street."));
+}
+$("show-road").onclick = () => {
+  $("roads").close();
+  $("explore").scrollIntoView({ block: "center" });
+  focusOn(road);
+};
+$("pothole-form").onsubmit = async event => {
+  event.preventDefault();
+  const address = $("pothole-address").value.trim();
+  if (!address) return;
+  const button = event.currentTarget.querySelector("button");
+  const source = sample;
+  button.disabled = true;
+  $("show-road").hidden = true;
+  $("pothole-result").textContent = "Checking OpenStreetMap…";
+  try {
+    let response = await fetch("/api/pothole?address=" + encodeURIComponent(address), { signal: AbortSignal.timeout(6000) });
+    if (response.status === 404 || response.status === 405) {
+      response = await fetch("/api/find_pothole", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address }), signal: AbortSignal.timeout(6000)
+      });
+    }
+    if (!response.ok) throw new Error("Road lookup unavailable");
+    const hole = await response.json();
+    if (source !== sample) return;
+    renderRoad(hole);
+    drawMap();
+  } catch {
+    if (source === sample) $("pothole-result").textContent = "Street lookup is unavailable. Try again on the live server.";
+  } finally { button.disabled = false; }
+};
+
+// A slow response from an earlier mode must never replace a newer snapshot.
+let poll, generation = 0;
+async function refresh() {
+  const request = ++generation;
+  clearTimeout(poll);
+  try {
+    const response = await fetch(sample ? "sample.json" : "/api/state", {
+      cache: "no-store", signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) throw new Error("State unavailable");
+    const data = await response.json();
+    if (request !== generation) return;
+    const snapshot = JSON.stringify(data);
+    if (snapshot !== previous) {
+      const items = data.adoptions || [];
+      renderTree(selectedTree || data.current_tree, items);
+      renderCertificates(items);
+      renderLog(data.current_tree, items, data.current_pothole);
+      if (!previous || JSON.stringify(data.current_pothole) !== JSON.stringify(state.current_pothole)) {
+        renderRoad(data.current_pothole);
+      }
+      state = data;
+      previous = snapshot;
+      drawMap();
+      refreshCompanies();
+      if (currentUser) fetchAccountCertificates();
+    }
+    status(true);
+  } catch {
+    if (request !== generation) return;
+    status(false);
+    if (!previous) {
+      renderTree(selectedTree);
+      renderCertificates([]);
+      renderLog(null, []);
+      state = {};
+      renderRoad(null);
+      drawMap();
+    }
+  } finally {
+    if (request === generation) poll = setTimeout(refresh, 2000);
+  }
+}
+$("sample-toggle").onclick = () => {
+  sample = !sample;
+  if (selectedTree) selectTree(null);
+  movingByHand = false;
+  previous = null;
+  $("data-menu").open = false;
+  syncMode();
+  refresh();
+};
+syncMode();
+refresh();
 
 /* ── Authentication & User Account Certificates ───────────────────────────── */
 
@@ -286,7 +1332,7 @@ function downloadAuditJson() {
 }
 
 function renderAccountCertificates() {
-  const certs = $("certs");
+  const certs = $("account-certs");
   certs.replaceChildren();
   if (!accountCertificates.length) {
     const empty = el("li", null, "empty");
@@ -321,7 +1367,7 @@ function renderAccountCertificates() {
     }
   }
 
-  const impact = $("impact-root");
+  const impact = $("account-impact");
   if (!accountCompanyImpact) {
     impact.hidden = true;
     impact.replaceChildren();
@@ -735,469 +1781,6 @@ async function refreshCompanies() {
     renderCompanyBoard(await res.json());
   } catch { /* ignore */ }
 }
-
-/* ── Interactive Map & Tree Explorer ──────────────────────────────────────── */
-
-let map, treeMarker, markers, currentPoint;
-const mapStage = document.querySelector(".map-stage");
-const mapDialog = $("large-map");
-const vienna = [48.2082, 16.3738];
-
-const displayedTree = () => selectedTree || state.current_tree;
-let indexWorker, visibleTrees, indexReady = false, viewRequest = 0, searchRequest = 0;
-let movingByHand = false, centering = false;
-
-function selectTree(tree, locate = false) {
-  closeFinder();
-  selectedTree = tree;
-  const url = new URL(location.href);
-  if (tree) url.searchParams.set("tree", tree.tree_id);
-  else url.searchParams.delete("tree");
-  history.replaceState(null, "", url);
-  syncMode();
-  $("selection").hidden = !tree;
-  if (tree) {
-    $("chosen-name").textContent = species(tree.species).common + " · #" + tree.tree_id;
-    $("chosen-street").textContent = tree.street || "Vienna";
-    if (tree.planted) $("chosen-street").append(el("span", " · Planted " + tree.planted));
-  }
-  renderTree(displayedTree());
-  movingByHand = true;
-  drawMap();
-  if (locate || !tree) {
-    movingByHand = false;
-    focusOn(displayedTree());
-  } else {
-    revealSelection(!reduce);
-  }
-}
-
-function revealSelection(animate) {
-  map.panInside(point(selectedTree), { paddingTopLeft: [44, 110], paddingBottomRight: [85, mapStage.clientWidth < 610 ? 130 : 95], animate });
-}
-
-function queryMap() {
-  if (!indexReady || stage || !map.getZoom()) return;
-  const b = map.getBounds(), size = map.getSize();
-  indexWorker.postMessage({ type: "view", serial: ++viewRequest,
-    bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
-    width: size.x, height: size.y, zoom: map.getZoom(),
-    touch: matchMedia("(pointer: coarse)").matches, selected: Number(displayedTree()?.tree_id) });
-}
-
-const countFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-function paintTrees(items) {
-  const adoptions = new Map((state.adoptions || []).filter(a => a.kind !== "pothole").map(a => [Number(a.tree_id), a]));
-  const fragment = [];
-  let anyAdopted = false;
-  for (const item of items) {
-    const group = item.count > 1;
-    const sponsored = !group && adoptions.get(item.tree_id);
-    const name = group ? item.count.toLocaleString("en-GB") + " trees" :
-      [species(item.species).common, item.street, "#" + item.tree_id].join(" · ");
-    const hint = group ? name + (item.ids.length ? " · Choose one" : " · Zoom in") :
-      name + (sponsored ? " · Adopted by " + sponsored.sponsor : "");
-    const size = item.count >= 100 ? 40 : 30;
-    const label = group ? countFormat.format(item.count).toLowerCase() : "";
-    const smallGroup = group && item.count < 10 && map.getZoom() >= 17;
-    const cls = (group ? " group" : "") + (smallGroup ? " few" : "") +
-      (sponsored ? " sponsored" : "") + (size === 40 ? " many" : "");
-    const badge = el("span", label);
-    if (smallGroup) badge.dataset.count = label;
-    const marker = L.marker(point(item), {
-      icon: L.divIcon({ className: "tree-choice" + cls, html: badge, iconSize: [size, size] }),
-      autoPanOnFocus: false, riseOnHover: true, riseOffset: 300
-    });
-    marker.bindTooltip(el("span", hint), { direction: "top", offset: [0, -13] });
-    marker.on("add", () => marker.getElement().setAttribute("aria-label", hint));
-    marker.on("click", event => {
-      L.DomEvent.stopPropagation(event);
-      if (!group) return selectTree(item);
-      if (item.ids.length) {
-        openFinder();
-        indexWorker.postMessage({ type: "pick", ids: item.ids, serial: ++searchRequest });
-      } else {
-        movingByHand = true;
-        map.setView(point(item), Math.min(21, map.getZoom() + (map.getZoom() >= 18 ? 1 : 2)), { animate: false });
-      }
-    });
-    anyAdopted ||= !!sponsored;
-    fragment.push(marker);
-  }
-  visibleTrees.clearLayers();
-  fragment.forEach(marker => marker.addTo(visibleTrees));
-  $("adopted-key").hidden = !anyAdopted;
-  $("legend").hidden = !anyAdopted && $("road-key").hidden;
-}
-
-function resultList(items) {
-  const results = $("tree-results");
-  results.replaceChildren();
-  if (!items.length) results.append(el("p", "No trees found. Try a street name or tree number."));
-  for (const tree of items) {
-    const button = el("button", species(tree.species).common + " · #" + tree.tree_id);
-    button.append(el("small", [tree.street, districts[tree.district]].filter(Boolean).join(" · ")));
-    button.onclick = () => selectTree(tree, true);
-    results.append(button);
-  }
-  results.scrollTop = 0;
-}
-
-function openFinder() {
-  $("tree-finder").hidden = false;
-  $("find-trees").setAttribute("aria-expanded", "true");
-  $("tree-query").value = "";
-  $("tree-results").replaceChildren(el("p", "Try “Hauptallee” or #313023."));
-  $("tree-query").focus({ preventScroll: true });
-}
-function closeFinder() {
-  ++searchRequest;
-  $("tree-finder").hidden = true;
-  $("find-trees").setAttribute("aria-expanded", "false");
-}
-function searchTrees() {
-  const query = $("tree-query").value.trim();
-  const serial = ++searchRequest;
-  if (!indexReady || query.length < 2) {
-    $("tree-results").replaceChildren(el("p", !indexReady ? "Loading the register…" : "Enter at least two characters."));
-    return;
-  }
-  indexWorker.postMessage({ type: "search", serial, query, center: map.getCenter() });
-}
-
-function startExplorer() {
-  visibleTrees = L.layerGroup().addTo(map);
-  map.on("moveend resize", queryMap);
-  map.on("dragstart", () => { movingByHand = true; closeFinder(); });
-  map.on("zoomstart", () => { if (!centering) movingByHand = true; });
-  map.on("click", closeFinder);
-  $("follow-live").onclick = () => selectTree(null);
-  $("find-trees").onclick = openFinder;
-  $("close-finder").onclick = () => { closeFinder(); $("find-trees").focus({ preventScroll: true }); };
-  $("tree-query").oninput = searchTrees;
-  $("tree-finder").onkeydown = event => {
-    if (event.key === "Escape") { event.preventDefault(); $("close-finder").click(); }
-    if (event.target === $("tree-query") && event.key === "Enter") $("tree-results").querySelector("button")?.click();
-    if (event.target === $("tree-query") && event.key === "ArrowDown") $("tree-results").querySelector("button")?.focus();
-  };
-  $("all-vienna").onclick = () => {
-    movingByHand = true;
-    map.fitBounds([[48.12,16.18], [48.33,16.59]], { padding: [12, 12], animate: false });
-  };
-
-  function unavailable() {
-    indexReady = false;
-    $("tree-message").textContent = "Tree register unavailable. Showing live locations only.";
-    $("tree-message").hidden = false;
-    $("find-trees").hidden = true;
-    closeFinder();
-    drawMap();
-  }
-  try {
-    indexWorker = new Worker("tree-index.js");
-    indexWorker.onerror = unavailable;
-    indexWorker.onmessage = ({ data }) => {
-      if (data.type === "unavailable") return unavailable();
-      if (data.type === "ready") {
-        indexReady = true;
-        drawMap();
-        if (params.get("tree")) indexWorker.postMessage({ type: "pick", ids: [Number(params.get("tree"))], serial: 0 });
-        if ($("tree-query").value) searchTrees();
-      }
-      if (data.type === "view" && data.serial === viewRequest) paintTrees(data.items);
-      if (data.type === "pick" && data.serial === 0) {
-        if (data.items[0] && !selectedTree) selectTree(data.items[0], true);
-      } else if (["search", "pick"].includes(data.type) && data.serial === searchRequest) {
-        resultList(data.items);
-      }
-    };
-  } catch { unavailable(); }
-}
-
-function addWheelZoom() {
-  let total = 0, last = 0, lastStep = -Infinity;
-  let pageScrollUntil = 0;
-  document.addEventListener("wheel", event => {
-    if (!mapStage.contains(event.target) && !event.ctrlKey) pageScrollUntil = performance.now() + 160;
-  }, { passive: true });
-  mapStage.addEventListener("wheel", event => {
-    if (!event.deltaY || event.metaKey || !map.getZoom() || event.target.closest("#tree-finder")) return;
-    if (!mapDialog.open && !event.ctrlKey && performance.now() < pageScrollUntil) {
-      pageScrollUntil = performance.now() + 160;
-      return;
-    }
-    event.preventDefault();
-    const now = performance.now();
-    const unit = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? 120 : 1;
-    const dy = event.deltaY * unit;
-    if (now - last > 180 || total * dy < 0) total = 0;
-    last = now;
-    if (now - lastStep < 95 && Math.abs(dy) < 60) return;
-    total += dy;
-    const threshold = event.ctrlKey ? 9 : 52;
-    if (Math.abs(total) < threshold) return;
-    const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() - Math.sign(total)));
-    lastStep = now;
-    total = 0;
-    if (next === map.getZoom()) return;
-    movingByHand = true;
-    map.stop();
-    map.setZoomAround(map.mouseEventToContainerPoint(event), next, { animate: false });
-  }, { passive: false });
-}
-
-function showMapNotice(show) {
-  $("map-note").hidden = !show;
-  mapStage.classList.toggle("unavailable", show);
-}
-function initMap() {
-  if (!window.L || map) return;
-  map = L.map("map", {
-    zoomControl: false, scrollWheelZoom: false, attributionControl: false,
-    minZoom: 10, maxZoom: 21, zoomAnimation: false, bounceAtZoomLimits: false,
-    maxBounds: [[47.96, 15.94], [48.47, 16.82]], maxBoundsViscosity: 1
-  });
-  addWheelZoom();
-  L.control.attribution({ prefix: false }).addTo(map);
-  if (!stage) L.control.zoom({ position: "bottomright" }).addTo(map);
-  const attribution = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxNativeZoom: 19, maxZoom: 21, attribution
-  });
-  let deadline;
-  tiles.on("loading", () => {
-    clearTimeout(deadline);
-    deadline = setTimeout(() => showMapNotice(true), 5500);
-  }).on("tileload", () => {
-    clearTimeout(deadline);
-    showMapNotice(false);
-  }).on("load", () => {
-    clearTimeout(deadline);
-    showMapNotice(!$("map").querySelector(".leaflet-tile-loaded"));
-  }).addTo(map);
-  markers = L.layerGroup().addTo(map);
-  map.on("moveend", updateLegend);
-  if (!stage || params.has("tree")) startExplorer();
-  drawMap();
-  new ResizeObserver(() => map.invalidateSize({ animate: false })).observe($("map"));
-}
-
-function focusOn(item) {
-  if (!map) return;
-  const target = hasPoint(item) ? point(item) : vienna;
-  const zoom = hasPoint(item) ? (stage ? 17 : 18) : 13;
-  centering = true;
-  try { map.setView(target, zoom, { animate: false }); }
-  finally { centering = false; }
-}
-
-function updateLegend() {
-  const visible = item => hasPoint(item) && map.getBounds().contains(point(item));
-  const awayFromTree = item => item.tree_id !== displayedTree()?.tree_id;
-  if (!indexReady || stage) $("adopted-key").hidden = !(state.adoptions || []).some(a => visible(a) && awayFromTree(a));
-  $("road-key").hidden = !visible(road);
-  $("legend").hidden = $("adopted-key").hidden && $("road-key").hidden;
-}
-
-function drawMap() {
-  if (!map) return;
-  const t = displayedTree();
-  const key = hasPoint(t) ? point(t).join() : "city";
-  if (key !== currentPoint && (!movingByHand || stage)) focusOn(t);
-  currentPoint = key;
-  markers.clearLayers();
-  const selected = [];
-  for (const a of state.adoptions || []) {
-    if (!hasPoint(a) || a.kind === "pothole") continue;
-    const label = "#" + a.certificate_id + " · " + a.sponsor + (a.company ? " for " + a.company : "");
-    if (hasPoint(t) && a.tree_id === t.tree_id) {
-      selected.push(label);
-      continue;
-    }
-    if (indexReady && !stage) continue;
-    L.circleMarker(point(a), { radius: 7, weight: 2, color: "#fff", fillColor: "#41886e", fillOpacity: 1 })
-      .bindTooltip(el("span", label)).on("click", () => { if (!stage) selectTree(a); }).addTo(markers);
-  }
-  if (hasPoint(road)) {
-    L.circleMarker(point(road), { radius: 9, weight: 2.5, color: "#fff", fillColor: "#c77519", fillOpacity: 1 })
-      .bindTooltip(el("span", "Rough road · " + (road.street || "Vienna"))).addTo(markers);
-  }
-  if (hasPoint(t)) {
-    if (!treeMarker) {
-      const pin = el("div", null, "pin");
-      const logo = el("img");
-      logo.src = "assets/tree.svg";
-      logo.alt = "";
-      pin.append(logo);
-      treeMarker = L.marker(point(t), {
-        icon: L.divIcon({ className: "tree-pin", html: pin, iconSize: [44, 51], iconAnchor: [22, 51] }),
-        zIndexOffset: 800, autoPanOnFocus: false
-      }).addTo(map);
-      treeMarker.on("click", () => {
-        if (stage) return;
-        if (!selectedTree) selectTree(displayedTree());
-        else map.setView(point(selectedTree), Math.min(21, map.getZoom() + 1), { animate: false });
-      });
-    } else treeMarker.setLatLng(point(t));
-    treeMarker.getElement().setAttribute("aria-label", species(t.species).common + " · #" + t.tree_id);
-    const label = el("div", species(t.species).common + " · " + t.street);
-    selected.forEach(text => label.append(el("div", text)));
-    treeMarker.bindTooltip(label, { direction: "top", offset: [0, -60] });
-  } else if (treeMarker) {
-    treeMarker.remove();
-    treeMarker = null;
-  }
-  updateLegend();
-  queryMap();
-}
-
-$("center-map").onclick = () => {
-  movingByHand = false;
-  closeFinder();
-  focusOn(activeTab === "roads" && hasPoint(road) ? road : displayedTree());
-};
-$("expand-map").onclick = () => {
-  if (mapDialog.open) return mapDialog.close();
-  closeFinder();
-  mapDialog.append(mapStage);
-  icon($("expand-map"), "close", "Close expanded map");
-  mapDialog.showModal();
-  map?.invalidateSize({ animate: false });
-};
-mapDialog.onclose = () => {
-  const keepSelectionVisible = activeTab === "trees" && selectedTree && map?.getBounds().contains(point(selectedTree));
-  closeFinder();
-  const holder = activeTab === "roads" ? $("road-map-holder") : $("map-holder");
-  holder.append(mapStage);
-  icon($("expand-map"), "expand", "Expand map");
-  map?.invalidateSize({ animate: false });
-  if (keepSelectionVisible) revealSelection(false);
-  $("expand-map").focus({ preventScroll: true });
-};
-if (window.L) initMap();
-else {
-  $("leaflet").addEventListener("load", initMap);
-  setTimeout(() => { if (!map) showMapNotice(true); }, 4500);
-}
-
-/* ── Rough Roads Lookup ───────────────────────────────────────────────────── */
-
-function renderRoad(hole) {
-  road = hole;
-  $("show-road").hidden = !hasPoint(hole);
-  $("sponsor-road-btn").hidden = !hole?.pothole_id;
-  $("road-distance").textContent = Number.isFinite(hole?.distance_m) ? Math.round(hole.distance_m) + " m away" : "";
-  const result = $("pothole-result");
-  result.replaceChildren();
-  if (!hole) {
-    result.append(
-      el("strong", "Ready to inspect a street"),
-      el("p", "Search any address on the left or pick an example street to inspect nearby rough road segments.")
-    );
-    return;
-  }
-  result.append(
-    el("strong", (hole.demo ? "Example · " : "") + (hole.street || "Unnamed street")),
-    el("div", hole.kind || "Rough surface"),
-    el("p", "Pin this segment on the map or sponsor community road care to store a certificate in your account.")
-  );
-}
-
-$("show-road").onclick = () => {
-  if (activeTab !== "roads") setActiveTab("roads");
-  $("road-map-holder").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-  movingByHand = true;
-  focusOn(road);
-};
-
-async function lookupRoad(address) {
-  const button = $("pothole-form").querySelector('button[type="submit"]');
-  button.disabled = true;
-  $("show-road").hidden = true;
-  $("sponsor-road-btn").hidden = true;
-  $("road-distance").textContent = "";
-  $("pothole-result").replaceChildren(el("strong", "Checking OpenStreetMap…"));
-  try {
-    let response = await fetch("/api/pothole?address=" + encodeURIComponent(address), { signal: AbortSignal.timeout(6000) });
-    if (response.status === 404 || response.status === 405) {
-      response = await fetch("/api/find_pothole", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address }), signal: AbortSignal.timeout(6000)
-      });
-    }
-    if (!response.ok) throw new Error("Road lookup unavailable");
-    const hole = await response.json();
-    renderRoad(hole);
-    drawMap();
-    if (activeTab === "roads" && hasPoint(hole)) {
-      movingByHand = true;
-      focusOn(hole);
-    }
-  } catch {
-    $("pothole-result").replaceChildren(
-      el("strong", "Street lookup unavailable"),
-      el("p", "Try again in a moment on the live local server.")
-    );
-  } finally {
-    button.disabled = false;
-  }
-}
-
-$("pothole-form").onsubmit = event => {
-  event.preventDefault();
-  const address = $("pothole-address").value.trim();
-  if (address) lookupRoad(address);
-};
-
-document.querySelectorAll("[data-road-sample]").forEach(chip => {
-  chip.onclick = () => {
-    $("pothole-address").value = chip.dataset.roadSample;
-    lookupRoad(chip.dataset.roadSample);
-  };
-});
-
-/* ── Live State Polling ───────────────────────────────────────────────────── */
-
-let poll, generation = 0;
-async function refresh() {
-  const request = ++generation;
-  clearTimeout(poll);
-  try {
-    const response = await fetch(sample ? "sample.json" : "/api/state", {
-      cache: "no-store", signal: AbortSignal.timeout(5000)
-    });
-    if (!response.ok) throw new Error("State unavailable");
-    const data = await response.json();
-    if (request !== generation) return;
-    const snapshot = JSON.stringify(data);
-    if (snapshot !== previous) {
-      const items = data.adoptions || [];
-      renderTree(selectedTree || data.current_tree);
-      renderStageCertificate(items);
-      if (!previous || JSON.stringify(data.current_pothole) !== JSON.stringify(state.current_pothole)) {
-        if (data.current_pothole) renderRoad(data.current_pothole);
-      }
-      state = data;
-      previous = snapshot;
-      drawMap();
-      refreshCompanies();
-      if (currentUser) fetchAccountCertificates();
-    }
-    stageStatus(true);
-  } catch {
-    if (request !== generation) return;
-    stageStatus(false);
-    if (!previous) {
-      renderTree(selectedTree);
-      renderStageCertificate([]);
-      state = {};
-      drawMap();
-    }
-  } finally {
-    if (request === generation) poll = setTimeout(refresh, 3000);
-  }
-}
-
 /* ── Bulk Sponsorship (Multiple Trees & Multiple Rough Roads) ────────────── */
 
 let batchMode = "trees";
@@ -1388,71 +1971,6 @@ $("batch-form").onsubmit = async event => {
   }
 };
 
-/* ── Standalone Main Tabs (Trees / Rough Roads / For Companies) ───────────── */
-
-function mountMapForTab(tab) {
-  if (!mapStage || mapDialog.open) return;
-  if (tab === "roads") {
-    $("road-map-holder").append(mapStage);
-    requestAnimationFrame(() => {
-      map?.invalidateSize({ animate: false });
-      if (hasPoint(road)) {
-        movingByHand = true;
-        focusOn(road);
-      }
-      drawMap();
-    });
-  } else if (tab === "trees") {
-    $("map-holder").append(mapStage);
-    requestAnimationFrame(() => {
-      map?.invalidateSize({ animate: false });
-      drawMap();
-    });
-  }
-}
-
-function setActiveTab(tab, { updateHash = true, scroll = true } = {}) {
-  const valid = ["trees", "roads", "companies"];
-  const next = stage ? "trees" : (valid.includes(tab) ? tab : "trees");
-  activeTab = next;
-  document.querySelectorAll("[data-panel]").forEach(panel => {
-    panel.hidden = panel.dataset.panel !== next;
-  });
-  document.querySelectorAll("nav [data-tab]").forEach(btn => {
-    if (btn.dataset.tab === next) btn.setAttribute("aria-current", "page");
-    else btn.removeAttribute("aria-current");
-  });
-  toggleMenu(false);
-  mountMapForTab(next);
-  if (next === "roads" && !road) {
-    lookupRoad($("pothole-address").value.trim() || "Judengasse 1, Wien");
-  }
-  if (next === "companies") {
-    refreshCompanies();
-  }
-  if (updateHash && !stage) {
-    const hash = "#" + next;
-    if (location.hash !== hash) history.replaceState(null, "", hash);
-  }
-  if (scroll) window.scrollTo({ top: 0, behavior: "instant" });
-}
-
-document.querySelectorAll("[data-tab]").forEach(btn => {
-  btn.onclick = () => setActiveTab(btn.dataset.tab);
-});
-
-window.addEventListener("hashchange", () => {
-  const h = location.hash.replace(/^#/, "");
-  if (["trees", "roads", "companies"].includes(h) && h !== activeTab) {
-    setActiveTab(h, { updateHash: false });
-  }
-});
-
-const initialHash = location.hash.replace(/^#/, "");
-setActiveTab(["trees", "roads", "companies"].includes(initialHash) ? initialHash : "trees", { updateHash: false, scroll: false });
-
-syncMode();
 fetchAuthConfig();
 fetchMe();
 refreshCompanies();
-refresh();
