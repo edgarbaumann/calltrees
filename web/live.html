@@ -22,15 +22,17 @@
 </head>
 <body>
   <header class="masthead">
-    <div class="wrap bar">
-      <a class="brand" href="live.html"><img src="assets/tree.svg" alt="" width="42" height="42">Call a Tree</a>
-      <nav id="navigation" aria-label="Main">
-        <a href="#explore" aria-current="page">Explore</a>
-        <button data-open="certificates">Certificates<span id="count" hidden></span></button>
-        <button data-open="log">Agent log</button>
-        <button data-open="roads">Rough roads</button>
-        <a href="#companies">For companies</a>
-      </nav>
+    <div class="wrap bar restor-header">
+      <div class="header-left">
+        <a class="brand" href="live.html"><img src="assets/tree.svg" alt="" width="34" height="34"><span>Call a Tree</span></a>
+        <nav id="navigation" aria-label="Main">
+          <a href="#explore" aria-current="page">Map</a>
+          <button data-open="certificates">Certificates<span id="count" hidden></span></button>
+          <button data-open="log">Agent log</button>
+          <button data-open="roads">Rough roads</button>
+          <a href="#companies">For companies</a>
+        </nav>
+      </div>
       <span class="stage-status" hidden></span>
       <div class="tools">
         <button type="button" class="account-pill" id="account-btn" aria-haspopup="dialog">
@@ -58,66 +60,77 @@
     </div>
   </header>
   <main>
-    <section class="hero">
-      <div class="panorama" aria-hidden="true"></div>
-      <div class="wrap hero-copy">
-        <h1>Vienna’s trees<br><em>are calling.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
-        <p>Pick a tree on the map or say a Vienna address.<br class="break"> It answers in German.</p>
-        <div class="hero-actions">
-          <a class="primary" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
-          <button class="how" data-open="how"><svg class="icon"><use href="assets/icons.svg#play"/></svg>How it works</button>
+    <section class="herbar-hero">
+      <div class="wrap herbar-grid">
+        <div class="herbar-copy">
+          <p class="herbar-kicker">Vienna Open Tree Register · BAUMKATOGD</p>
+          <h1>Vienna’s trees<br><em>are calling.</em></h1>
+          <p class="herbar-lead">Pick any street tree on Vienna’s 3D map or say an address. The real tree next to you answers live in German, inspects a leaf through your camera, and issues a public Avalanche Fuji proof.</p>
+          <blockquote class="herbar-quote">“Hallo! Ich bin die Säulenblumenesche in der Argentinierstraße — seit 2018 stehe ich hier.”</blockquote>
+          <div class="herbar-actions">
+            <a class="primary herbar-cta" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
+            <button type="button" class="herbar-link" data-open="demo-video"><svg class="icon"><use href="assets/icons.svg#play"/></svg>Watch 30s demo</button>
+            <button type="button" class="herbar-link herbar-link-quiet" data-open="how">How it works</button>
+          </div>
         </div>
+        <figure class="herbar-plate">
+          <img src="assets/vienna.webp" alt="Illustrated view of Vienna's street trees along the Danube Canal" width="1200" height="750">
+          <figcaption>
+            <span>Wien · 23 Bezirke</span>
+            <button type="button" class="plate-play" data-open="demo-video">▶ Play preview</button>
+          </figcaption>
+          <a class="voice sr-only" href="talk.html" aria-label="Talk to a tree" tabindex="-1"></a>
+        </figure>
       </div>
-      <a class="voice" href="talk.html" aria-label="Talk to a tree" tabindex="-1">
-        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-      </a>
     </section>
 
-    <section class="wrap restor-bar" aria-label="Vienna urban canopy overview">
-      <div class="telemetry">
-        <div class="metric-cell">
-          <span class="metric-k">Open register</span>
-          <strong class="metric-v" id="stat-indexed">230,330</strong>
-          <small>Selectable trees · BAUMKATOGD</small>
+    <section class="wrap atlas-strip" aria-label="Vienna urban canopy overview">
+      <div class="atlas-row">
+        <div class="atlas-item">
+          <strong id="stat-indexed">230,330</strong>
+          <span>Trees in open register</span>
         </div>
-        <div class="metric-cell">
-          <span class="metric-k">City canopy</span>
-          <strong class="metric-v">393,000+</strong>
-          <small>Documented Vienna city trees</small>
+        <div class="atlas-item">
+          <strong>393,000+</strong>
+          <span>Documented Vienna city trees</span>
         </div>
-        <div class="metric-cell">
-          <span class="metric-k">Summer care</span>
-          <strong class="metric-v">~400,000 L</strong>
-          <small>Watered per day · 4 yrs hand care</small>
+        <div class="atlas-item">
+          <strong>~400,000 L</strong>
+          <span>Watered daily · 4 yrs hand care</span>
         </div>
-        <button type="button" class="metric-cell telemetry-action" data-open="certificates">
-          <span class="metric-k">Fuji proofs ↗</span>
-          <strong class="metric-v" id="stat-certs">0</strong>
-          <small id="stat-certs-sub">Avalanche Fuji · Play money</small>
-        </button>
-      </div>
-
-      <div class="site-ribbon" role="group" aria-label="Explore notable Vienna trees">
-        <span class="ribbon-label">Explore sites</span>
-        <button type="button" class="site-pill" data-site="live" aria-pressed="true">
-          <span class="pill-dot"></span>Live call tree
-        </button>
-        <button type="button" class="site-pill" data-site-id="5596" aria-pressed="false">
-          <strong>Kärntner Ring</strong><span>Plane · 1867</span>
-        </button>
-        <button type="button" class="site-pill" data-site-id="39940" aria-pressed="false">
-          <strong>Hauptallee</strong><span>Chestnut · 1855</span>
-        </button>
-        <button type="button" class="site-pill" data-site-id="313023" aria-pressed="false">
-          <strong>Argentinierstraße</strong><span>Ash · 2018</span>
-        </button>
-        <button type="button" class="site-pill" data-site-id="303658" aria-pressed="false">
-          <strong>Südportalstraße</strong><span>Ginkgo · 2013</span>
+        <button type="button" class="atlas-item atlas-btn" data-open="certificates">
+          <strong id="stat-certs">0</strong>
+          <span id="stat-certs-sub">Avalanche Fuji proofs ↗</span>
         </button>
       </div>
     </section>
 
-    <div class="wrap explorer" id="explore">
+    <section class="wrap eth-explorer-section" id="explore" aria-label="Interactive Vienna 3D tree explorer">
+      <div class="section-head">
+        <div>
+          <span class="section-label">01 · Interactive 3D Map</span>
+          <h2>Choose a tree in Vienna</h2>
+        </div>
+        <div class="site-ribbon" role="group" aria-label="Explore notable Vienna trees">
+          <button type="button" class="site-pill" data-site="live" aria-pressed="true">
+            <span class="pill-dot"></span><strong>Live call tree</strong>
+          </button>
+          <button type="button" class="site-pill" data-site-id="5596" aria-pressed="false">
+            <strong>Kärntner Ring</strong><span>1867</span>
+          </button>
+          <button type="button" class="site-pill" data-site-id="39940" aria-pressed="false">
+            <strong>Hauptallee</strong><span>1855</span>
+          </button>
+          <button type="button" class="site-pill" data-site-id="313023" aria-pressed="false">
+            <strong>Argentinierstraße</strong><span>2018</span>
+          </button>
+          <button type="button" class="site-pill" data-site-id="303658" aria-pressed="false">
+            <strong>Südportalstraße</strong><span>2013</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="explorer">
       <article class="profile" aria-labelledby="name">
         <div class="identity">
           <div id="specimen" aria-hidden="true"></div>
@@ -192,38 +205,41 @@
       </div>
       <div id="stage-cert" hidden></div>
     </div>
+    </section>
 
-    <section class="wrap live-proof" aria-label="Live certificates and agent activity">
+    <section class="wrap eth-proof-grid" aria-label="Live certificates and agent activity">
       <article class="proof-card certs-card" aria-labelledby="inline-certs-title">
         <div class="card-head">
           <div>
             <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>On-chain proofs</div>
-            <h2 id="inline-certs-title">Latest certificates</h2>
+            <h2 id="inline-certs-title">Latest tree-ring certificates</h2>
           </div>
           <div class="card-meta">
             <span class="pill" id="inline-certs-summary" hidden></span>
             <button type="button" class="text-link" data-open="certificates">View all</button>
           </div>
         </div>
-        <ul id="inline-certs" class="compact-certs"></ul>
+        <ul id="inline-certs" class="ring-cert-list"></ul>
         <p class="card-foot">Avalanche Fuji testnet · Play money only</p>
       </article>
-      <article class="proof-card activity-card" aria-labelledby="inline-log-title">
-        <div class="card-head">
-          <div>
-            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Autonomous agent</div>
-            <h2 id="inline-log-title">Recent activity</h2>
+      <div class="eth-proof-side">
+        <article class="proof-card activity-card" aria-labelledby="inline-log-title">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Autonomous agent</div>
+              <h2 id="inline-log-title">Recent activity</h2>
+            </div>
+            <div class="card-meta">
+              <button type="button" class="text-link" data-open="log">Full log</button>
+            </div>
           </div>
-          <div class="card-meta">
-            <button type="button" class="text-link" data-open="log">Full log</button>
+          <ol id="inline-agent" class="compact-log"></ol>
+          <div class="card-foot card-foot-row">
+            <span>230,330 Vienna trees indexed</span>
+            <button type="button" class="text-link" data-open="roads">Check rough roads</button>
           </div>
-        </div>
-        <ol id="inline-agent" class="compact-log"></ol>
-        <div class="card-foot card-foot-row">
-          <span>234,000+ Vienna trees indexed</span>
-          <button type="button" class="text-link" data-open="roads">Check rough roads</button>
-        </div>
-      </article>
+        </article>
+      </div>
     </section>
 <section class="companies-band" id="companies" aria-labelledby="companies-heading">
         <div class="wrap companies-grid">
@@ -535,6 +551,38 @@
     </form>
   </dialog>
 
+    <dialog id="demo-video" class="video-dialog" aria-labelledby="video-title">
+      <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
+      <div class="video-head">
+        <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#play"/></svg>Interactive preview</div>
+        <h2 id="video-title">How Vienna’s trees talk</h2>
+      </div>
+      <div class="video-stage" id="video-stage">
+        <iframe id="video-embed" hidden title="Call a Tree demo video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        <div class="reel" id="demo-reel" aria-live="polite">
+          <div class="reel-bg"></div>
+          <div class="reel-badge" id="reel-step">Scene 1 / 3 · Voice call in German</div>
+          <div class="reel-quote">
+            <div class="reel-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <p id="reel-line">„Hallo! Ich bin die Säulenblumenesche in der Argentinierstraße — seit 2018 stehe ich hier im 4. Bezirk.“</p>
+            <small id="reel-sub">Live German voice via Percept-1 + Vienna open tree register (BAUMKATOGD)</small>
+          </div>
+          <div class="reel-controls">
+            <button type="button" class="reel-btn" id="reel-prev" aria-label="Previous scene">←</button>
+            <div class="reel-bars" id="reel-bars">
+              <button type="button" data-scene="0" aria-current="true"><span>1. Voice &amp; Address</span></button>
+              <button type="button" data-scene="1"><span>2. Leaf Camera</span></button>
+              <button type="button" data-scene="2"><span>3. Fuji Proof</span></button>
+            </div>
+            <button type="button" class="reel-btn" id="reel-next" aria-label="Next scene">→</button>
+          </div>
+        </div>
+      </div>
+      <div class="video-foot">
+        <span>Ready for live microphone &amp; camera in German.</span>
+        <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
+      </div>
+    </dialog>
     <dialog id="large-map" aria-label="Expanded tree map"></dialog>
 </body>
 </html>

@@ -48,9 +48,66 @@ document.addEventListener("keydown", event => {
     toggleMenu(false);
   }
 });
+const DEMO_VIDEO_URL = ""; // Drop Nils' YouTube link here once ready (or pass ?video=...)
+const REEL_SCENES = [
+  {
+    badge: "Scene 1 / 3 · Voice call in German",
+    line: "„Hallo! Ich bin die Säulenblumenesche in der Argentinierstraße — seit 2018 stehe ich hier im 4. Bezirk.“",
+    sub: "Real species, planting year & dimensions fetched live from Vienna's open register (BAUMKATOGD)."
+  },
+  {
+    badge: "Scene 2 / 3 · Camera vision",
+    line: "„Zeig mir ein Blatt oder meine Rinde — ja, das sind meine schmalen Eschenblätter im Winter!“",
+    sub: "Percept-1 sees your phone camera over LiveKit and reacts directly to leaves or bark — never faces."
+  },
+  {
+    badge: "Scene 3 / 3 · Avalanche Fuji proof",
+    line: "„Danke! Deine Patenschaft über €10 Spielgeld steht jetzt öffentlich in meinen Ringen auf Fuji.“",
+    sub: "Every adoption writes a public Avalanche Fuji testnet certificate with a clickable Snowtrace link."
+  }
+];
+let reelIndex = 0, reelTimer = null;
+function youtubeEmbedUrl(raw) {
+  if (!raw) return "";
+  const m = String(raw).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
+  return m ? "https://www.youtube-nocookie.com/embed/" + m[1] + "?autoplay=1&rel=0" : "";
+}
+function showReelScene(idx) {
+  reelIndex = (idx + REEL_SCENES.length) % REEL_SCENES.length;
+  const s = REEL_SCENES[reelIndex];
+  if ($("reel-step")) $("reel-step").textContent = s.badge;
+  if ($("reel-line")) $("reel-line").textContent = s.line;
+  if ($("reel-sub")) $("reel-sub").textContent = s.sub;
+  document.querySelectorAll("#reel-bars button").forEach((b, i) => {
+    b.setAttribute("aria-current", i === reelIndex ? "true" : "false");
+  });
+}
+function startDemoVideo() {
+  const embed = $("video-embed"), reel = $("demo-reel");
+  const yt = youtubeEmbedUrl(params.get("video") || DEMO_VIDEO_URL);
+  if (yt && embed && reel) { embed.src = yt; embed.hidden = false; reel.hidden = true; return; }
+  if (embed) { embed.hidden = true; embed.src = ""; }
+  if (reel) reel.hidden = false;
+  showReelScene(0);
+  clearInterval(reelTimer);
+  reelTimer = setInterval(() => showReelScene(reelIndex + 1), 4500);
+}
+function stopDemoVideo() { clearInterval(reelTimer); reelTimer = null; if ($("video-embed")) $("video-embed").src = ""; }
 document.querySelectorAll("[data-open]").forEach(button => {
-  button.onclick = () => $(button.dataset.open).showModal();
+  button.onclick = () => {
+    const dlg = $(button.dataset.open);
+    dlg.showModal();
+    if (button.dataset.open === "demo-video") startDemoVideo();
+  };
 });
+if ($("demo-video")) {
+  $("demo-video").addEventListener("close", stopDemoVideo);
+  if ($("reel-prev")) $("reel-prev").onclick = () => { showReelScene(reelIndex - 1); clearInterval(reelTimer); };
+  if ($("reel-next")) $("reel-next").onclick = () => { showReelScene(reelIndex + 1); clearInterval(reelTimer); };
+  document.querySelectorAll("#reel-bars button").forEach(btn => {
+    btn.onclick = () => { showReelScene(Number(btn.dataset.scene)); clearInterval(reelTimer); };
+  });
+}
 document.querySelectorAll("dialog").forEach(dialog => {
   dialog.addEventListener("click", event => {
     if (event.target.closest(".close")) dialog.close();
@@ -226,7 +283,108 @@ function proof(a) {
   return link;
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+const treeAgeCache = new Map();
+const CURRENT_YEAR = new Date().getFullYear();
+for (const [id, t] of Object.entries(FEATURED_TREES)) {
+  if (t.planted) treeAgeCache.set(Number(id), { planted: t.planted, age: Math.max(1, CURRENT_YEAR - t.planted) });
+}
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+function resolveTreeAge(a, currentTree) {
+  let age = Number(a?.age_years), planted = Number(a?.planted);
+  if ((!Number.isFinite(age) || age <= 0) && Number.isFinite(planted) && planted > 1700 && planted <= CURRENT_YEAR) age = CURRENT_YEAR - planted;
+  const tid = a?.tree_id != null ? Number(a.tree_id) : null;
+  if ((!Number.isFinite(age) || age <= 0) && tid != null && treeAgeCache.has(tid)) {
+    const c = treeAgeCache.get(tid); age = c.age; planted = c.planted;
+  }
+  if ((!Number.isFinite(age) || age <= 0) && currentTree && tid != null && Number(currentTree.tree_id) === tid) {
+    const curAge = Number(currentTree.age_years), curP = Number(currentTree.planted);
+    if (Number.isFinite(curAge) && curAge > 0) age = curAge;
+    else if (Number.isFinite(curP) && curP > 1700 && curP <= CURRENT_YEAR) age = CURRENT_YEAR - curP;
+    if (Number.isFinite(curP) && curP > 1700) planted = curP;
+  }
+  if (!Number.isFinite(age) || age <= 0) return { age: 8, rings: 8, planted: null };
+  const exact = Math.max(1, Math.round(age));
+  return { age: exact, rings: Math.min(60, exact), planted: Number.isFinite(planted) && planted > 1700 ? planted : null };
+}
+function requestMissingAdoptionAges(list) {
+  if (!indexReady || !indexWorker || !list?.length) return;
+  const missing = [];
+  for (const a of list) {
+    if (a.kind === "pothole" || a.tree_id == null) continue;
+    const tid = Number(a.tree_id);
+    if (!Number.isFinite(tid) || treeAgeCache.has(tid) || (Number.isFinite(Number(a.age_years)) && Number(a.age_years) > 0)) continue;
+    if (!missing.includes(tid)) missing.push(tid);
+  }
+  if (missing.length) indexWorker.postMessage({ type: "pick", ids: missing, serial: -1 });
+}
+function organicRingPath(cx, cy, r, seed, wobble) {
+  const steps = 48, pts = [];
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const dr = Math.sin(t * 3 + seed) * wobble + Math.cos(t * 5 - seed * 0.7) * (wobble * 0.45) + Math.sin(t * 2 + seed * 1.3) * (wobble * 0.35);
+    const rr = Math.max(4, r + dr);
+    pts.push((i === 0 ? "M" : "L") + (cx + Math.cos(t) * rr).toFixed(1) + "," + (cy + Math.sin(t) * rr).toFixed(1));
+  }
+  return pts.join(" ") + " Z";
+}
+function buildRingSvg(ringCount, seed) {
+  const svg = svgEl("svg", { viewBox: "0 0 360 360", class: "ring-svg", "aria-hidden": "true" });
+  svg.dataset.rings = String(ringCount);
+  svg.append(
+    svgEl("path", { d: organicRingPath(180, 180, 173, seed, 3.6), class: "trunk-bark" }),
+    svgEl("path", { d: organicRingPath(180, 180, 163, seed + 0.4, 2.8), class: "trunk-cambium" }),
+    svgEl("path", { d: organicRingPath(180, 180, 158, seed + 0.7, 2.4), class: "trunk-wood" })
+  );
+  const maxR = 152, minR = ringCount > 20 ? 58 : ringCount > 12 ? 68 : 78;
+  const strokeW = ringCount > 28 ? 0.95 : ringCount > 16 ? 1.25 : 1.65;
+  for (let i = 0; i < ringCount; i++) {
+    const frac = ringCount === 1 ? 0.5 : i / (ringCount - 1);
+    const r = maxR - frac * (maxR - minR);
+    const tone = i % 3 === 0 ? "growth-ring ring-deep" : i % 3 === 1 ? "growth-ring ring-mid" : "growth-ring ring-soft";
+    svg.append(svgEl("path", { d: organicRingPath(180, 180, r, seed + i * 0.22, Math.max(0.6, (r / maxR) * 2.1)), class: tone, "stroke-width": strokeW.toFixed(2) }));
+  }
+  return svg;
+}
+function buildRingCertificate(a, currentTree) {
+  const info = resolveTreeAge(a, currentTree);
+  const seed = ((Number(a.certificate_id) || 1) * 1.37 + (Number(a.tree_id) || 7) * 0.19) % 10;
+  const isRoad = a.kind === "pothole";
+  const item = el("li", null, "ring-cert");
+  item.dataset.rings = String(info.rings);
+  item.dataset.age = String(info.age);
+  const disc = el("div", null, "ring-disc");
+  disc.append(buildRingSvg(info.rings, seed));
+  const core = el("div", null, "ring-core");
+  const meta = el("small", "#" + a.certificate_id + " · " + info.age + (info.age === 1 ? " ring" : " rings"), "ring-meta");
+  if (info.planted) meta.title = "Planted " + info.planted + " (" + info.age + " years old)";
+  core.append(meta, el("strong", String(a.sponsor || "Visitor"), "ring-sponsor"));
+  if (a.company) core.append(el("span", String(a.company), "ring-company"));
+  core.append(el("div", "€" + a.amount + " · play money", "ring-amount"));
+  core.append(el("div", isRoad ? "Rough road" : species(a.species).common, "ring-tree"));
+  const place = [a.street, a.time].filter(Boolean).join(" · ");
+  if (place) core.append(el("div", place, "ring-place"));
+  const chainBox = el("div", null, "ring-chain");
+  if (/^https:\/\//i.test(a.tx_url || "")) {
+    chainBox.append(el("span", "Fuji testnet", "ring-status is-chain"));
+    const link = el("a", "View tx ↗", "ring-tx text-link");
+    link.href = a.tx_url; link.target = "_blank"; link.rel = "noopener";
+    chainBox.append(link);
+  } else {
+    chainBox.append(el("span", "Pending", "ring-status is-pending"));
+  }
+  core.append(chainBox);
+  disc.append(core);
+  item.append(disc);
+  return item;
+}
+
 function renderCertificates(list) {
+  requestMissingAdoptionAges(list);
   $("count").hidden = !list.length;
   $("count").textContent = list.length;
   const certs = stage ? $("stage-cert") : $("certs");
@@ -306,21 +464,7 @@ function renderCertificates(list) {
       inlineCerts.append(empty);
     } else {
       for (const a of list.slice(-3).reverse()) {
-        const item = el("li", null, "certificate");
-        const isRoad = a.kind === "pothole";
-        const details = el("div");
-        const sponsor = (a.sponsor || "Visitor") + (a.company ? " for " + a.company : "");
-        const type = isRoad ? "Rough road" : species(a.species).common;
-        details.append(
-          el("small", "#" + a.certificate_id + (a.time ? " · " + a.time : "")),
-          el("strong", sponsor),
-          el("span", [type, a.street].filter(Boolean).join(" · "))
-        );
-        const amount = el("div");
-        amount.append(el("strong", "€" + a.amount), proof(a));
-        item.append(details, amount);
-        if (previous && !state.adoptions?.some(old => old.certificate_id === a.certificate_id)) item.classList.add("fresh");
-        inlineCerts.append(item);
+        inlineCerts.append(buildRingCertificate(a, state.current_tree));
       }
     }
   }
@@ -850,6 +994,7 @@ function bootTreeWorker() {
       if (data.type === "ready") {
         indexReady = true;
         if (data.total && $("stat-indexed")) $("stat-indexed").textContent = data.total.toLocaleString("en-GB");
+        requestMissingAdoptionAges(state.adoptions || []);
         if (map && mapReady) {
           drawMap();
           queryMap();
@@ -858,7 +1003,16 @@ function bootTreeWorker() {
         if ($("tree-query").value) searchTrees();
       }
       if (data.type === "view" && data.serial === viewRequest) paintTrees(data.items);
-      if (data.type === "pick" && data.serial === 0) {
+      if (data.type === "pick" && data.serial === -1) {
+        let updated = false;
+        for (const tree of data.items || []) {
+          if (tree?.tree_id != null && Number.isFinite(Number(tree.planted)) && tree.planted > 1700) {
+            treeAgeCache.set(Number(tree.tree_id), { planted: Number(tree.planted), age: Math.max(1, CURRENT_YEAR - Number(tree.planted)) });
+            updated = true;
+          }
+        }
+        if (updated && state.adoptions?.length) renderCertificates(state.adoptions);
+      } else if (data.type === "pick" && data.serial === 0) {
         if (data.items[0] && !selectedTree) selectTree(data.items[0], true);
       } else if (["search", "pick"].includes(data.type) && data.serial === searchRequest) {
         resultList(data.items);
