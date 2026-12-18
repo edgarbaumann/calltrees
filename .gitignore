@@ -26,3 +26,5 @@ Thumbs.db
 
 # Tunnel program (download, not part of the repo)
 cloudflared*
+.vercel
+.env*
