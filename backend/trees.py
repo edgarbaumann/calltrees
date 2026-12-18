@@ -133,7 +133,22 @@ def _stage_tree(address: str | None) -> dict | None:
     except Exception:
         return None
     tree = table.get(stage_key(address))
-    return dict(tree) if isinstance(tree, dict) else None
+    if not isinstance(tree, dict):
+        return None
+    tree = dict(tree)
+    tree["street"] = clean_street(tree.get("street"))
+    return tree
+
+
+def clean_street(raw: str | None) -> str | None:
+    """Register text such as '01., Rathausplatz 1, AMT' or '06., Alfred-Grünwald-Park, MA42'
+    -> 'Rathausplatz' / 'Alfred-Grünwald-Park', so the tree can say it out loud."""
+    if not raw:
+        return raw
+    s = re.sub(r"^\s*\d{1,2}\.,?\s*", "", raw)  # district prefix
+    s = re.sub(r",\s*(AMT|MA\s?\d+).*$", "", s, flags=re.I)  # department suffix
+    s = re.sub(r"\s+\d+[a-z]?$", "", s.split(",")[0].strip())  # house number
+    return s or raw
 
 
 def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
@@ -196,7 +211,7 @@ async def nearest_tree(client: httpx.AsyncClient, lat: float, lon: float, radius
         "height": p.get("BAUMHOEHE_TXT"),
         "crown": p.get("KRONENDURCHMESSER_TXT"),
         "trunk_cm": p.get("STAMMUMFANG"),
-        "street": p.get("OBJEKT_STRASSE"),
+        "street": clean_street(p.get("OBJEKT_STRASSE")),
         "district": p.get("BEZIRK"),
         "lat": round(t_lat, 6),
         "lon": round(t_lon, 6),
