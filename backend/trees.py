@@ -54,14 +54,24 @@ DEMO_TREE = {
 
 # --- Address clean-up: Percept-1 often hears Vienna addresses in English ---------------------
 
-_UNITS = {w: i for i, w in enumerate(
-    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
-    "fifteen sixteen seventeen eighteen nineteen".split())}
-_TENS = {w: 10 * i for i, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if w != "_"}
+_UNITS = {
+    **{w: i for i, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split())},
+    "null": 0, "eins": 1, "ein": 1, "eine": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4,
+    "fünf": 5, "fuenf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10,
+    "elf": 11, "zwölf": 12, "zwoelf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15,
+    "sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19,
+}
+_TENS = {
+    **{w: 10 * i for i, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if w != "_"},
+    "zwanzig": 20, "dreißig": 30, "dreissig": 30, "vierzig": 40, "fünfzig": 50, "fuenfzig": 50,
+    "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90,
+}
 
 
 def _numbers_to_digits(text: str) -> str:
-    """'Argentinierstrasse twenty one' -> 'Argentinierstrasse 21'."""
+    """'Argentinierstrasse twenty one' / 'Volkergasse zwei' -> 'Argentinierstrasse 21' / 'Volkergasse 2'."""
     out, run = [], []
 
     def flush() -> None:
@@ -69,7 +79,7 @@ def _numbers_to_digits(text: str) -> str:
             return
         total = 0
         for w in run:
-            if w == "hundred":
+            if w in ("hundred", "hundert"):
                 total = (total or 1) * 100
             elif w in _TENS or w in _UNITS:
                 total += _TENS.get(w, _UNITS.get(w, 0))
@@ -78,8 +88,8 @@ def _numbers_to_digits(text: str) -> str:
 
     for token in text.split():
         w = token.lower().strip(",.")
-        if w in _UNITS or w in _TENS or w == "hundred" or (w == "and" and run):
-            if w != "and":
+        if w in _UNITS or w in _TENS or w in ("hundred", "hundert") or (w in ("and", "und") and run):
+            if w not in ("and", "und"):
                 run.append(w)
         else:
             flush()
@@ -102,12 +112,17 @@ def _keyterms() -> list[str]:
 
 
 def normalize_address(address: str) -> str:
-    """Make an English-sounding Vienna address searchable, e.g.
-    'Argentinier street twenty' -> 'Argentinierstraße 20', 'Mariahilfer strasse 1' -> 'Mariahilfer Straße 1'."""
+    """Make an English-STT or spoken Vienna address searchable, e.g.
+    'Folker gas two' -> 'Folkergasse 2', 'Argentina street twenty' -> 'Argentinierstraße 20'."""
     s = _numbers_to_digits(address.strip())
+    s = re.sub(r"\bmaria\s+helper\b", "Mariahilfer", s, flags=re.I)
+    s = re.sub(r"\bargentina\b", "Argentinier", s, flags=re.I)
     s = re.sub(r"strasse\b", "straße", s, flags=re.I)
     s = re.sub(r"str\.(?=\s|\d|$)", "straße", s, flags=re.I)
-    s = re.sub(r"\s*\bstreet\b", "straße", s, flags=re.I)
+    s = re.sub(r"\s*\b(?:street|strassa|stross)\b", "straße", s, flags=re.I)
+    s = re.sub(r"(?<=[a-zäöüß])\s*\b(?:gassa|gassen|gas)\b", "gasse", s, flags=re.I)
+    s = re.sub(r"(?<=[a-zäöüß])\s+gasse\b", "gasse", s, flags=re.I)
+    s = re.sub(r"(?<=[a-zäöüß])\s*\b(?:plots|plats|plaza)\b", "platz", s, flags=re.I)
     m = re.match(r"^(?P<street>[^\d,]+?)\s*(?P<rest>(\d.*)?(,.*)?)$", s)
     if m:
         street, rest = m.group("street").strip(), m.group("rest").strip()
@@ -272,12 +287,12 @@ def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
 
 
 def _phonetic_key(text: str) -> str:
-    """Normalize German/Vienna street spelling for resilient fuzzy matching."""
+    """Normalize German/Vienna street spelling for resilient fuzzy matching (incl. English STT swaps)."""
     s = (text or "").lower().strip()
     s = re.sub(r",?\s*\b(wien|vienna|austria|österreich)\b", "", s)
     s = re.sub(r"\b1\d{3}\b", "", s)
     s = re.sub(r"\s+\d+[a-z]?.*$", "", s)
-    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("ph", "f"), ("v", "f")):
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("ph", "f"), ("v", "f"), ("w", "f"), ("ck", "k")):
         s = s.replace(src, dst)
     s = re.sub(r"[^a-z0-9]", "", s)
     return s
@@ -344,7 +359,7 @@ def _local_street_tree(address: str) -> dict | None:
             street_idx = exact.get(_compact(close[0]))
     if street_idx is None:
         pkey = _phonetic_key(street_only)
-        close_p = difflib.get_close_matches(pkey, list(phonetic.keys()), n=1, cutoff=0.84)
+        close_p = difflib.get_close_matches(pkey, list(phonetic.keys()), n=1, cutoff=0.78)
         if close_p:
             street_idx = phonetic[close_p[0]]
     if street_idx is None:

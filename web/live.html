@@ -501,35 +501,35 @@
             </select>
           </label>
           <label>
-            <span>Cardholder / Account label</span>
+            <span id="bill-label-title">Cardholder / Card label</span>
             <input id="bill-label" type="text" maxlength="60" placeholder="e.g. Visa Business · Edgar">
           </label>
         </div>
-        <div class="batch-footer-grid">
-          <label>
-            <span>Card / IBAN last 4 digits</span>
+        <div id="bill-card-row" class="batch-footer-grid">
+          <label id="bill-last4-wrap">
+            <span id="bill-last4-title">Card last 4 digits</span>
             <input id="bill-last4" type="text" maxlength="4" inputmode="numeric" placeholder="4242">
           </label>
-          <label>
+          <label id="bill-expiry-wrap">
             <span>Expiry (MM/YY)</span>
             <input id="bill-expiry" type="text" maxlength="7" placeholder="09/28">
           </label>
         </div>
+        <label id="bill-wallet-wrap" hidden>
+          <span>Avalanche Wallet (0x…)</span>
+          <input id="bill-wallet" type="text" maxlength="42" placeholder="0x...">
+        </label>
         <div class="batch-footer-grid">
           <label>
             <span>Billing email</span>
             <input id="bill-email" type="email" maxlength="254" placeholder="billing@company.at">
           </label>
           <label>
-            <span>Avalanche Wallet (optional)</span>
-            <input id="bill-wallet" type="text" maxlength="42" placeholder="0x...">
+            <span>Billing address</span>
+            <input id="bill-address" type="text" maxlength="200" placeholder="Argentinierstraße 20, 1040 Wien">
           </label>
         </div>
-        <label>
-          <span>Billing address</span>
-          <input id="bill-address" type="text" maxlength="200" placeholder="Argentinierstraße 20, 1040 Wien">
-        </label>
-        <p class="hint">Only masked reference details (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.</p>
+        <p id="bill-hint" class="hint">Only masked card references (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.</p>
         <button type="submit" class="primary full">Save payment &amp; billing details</button>
       </form>
     </div>
@@ -555,6 +555,7 @@
         <span>Company name (optional, appears on Impact Proof)</span>
         <input id="sponsor-company" type="text" maxlength="80" placeholder="Leave blank for personal certificate">
       </label>
+      <div id="sponsor-payment-info" class="checkout-payment"></div>
       <p class="hint">Records a verified certificate in your account with a public Avalanche Fuji Testnet proof.</p>
       <button type="submit" class="primary full" id="sponsor-submit">Confirm sponsorship</button>
     </form>
@@ -624,6 +625,7 @@
           <input id="batch-company" type="text" maxlength="80" placeholder="Your company">
         </label>
       </div>
+      <div id="batch-payment-info" class="checkout-payment"></div>
       <div id="batch-total" class="sponsor-target">Select items above to see the total.</div>
       <button type="submit" class="primary full" id="batch-submit">Confirm bulk sponsorship</button>
     </form>

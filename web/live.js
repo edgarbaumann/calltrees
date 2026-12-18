@@ -1440,6 +1440,95 @@ document.querySelectorAll("[data-acct-tab]").forEach(btn => {
   btn.onclick = () => setAccountSection(btn.dataset.acctTab);
 });
 
+function formatSavedPayment(user) {
+  if (!user) return "";
+  const method = user.payment_method_type || "card";
+  const methodNames = { card: "Card", sepa: "SEPA", invoice: "Corporate Invoice", wallet: "Avalanche Wallet" };
+  if (method === "wallet") {
+    if (!user.wallet_address && !user.payment_label) return "";
+    const shortW = user.wallet_address ? user.wallet_address.slice(0, 8) + "…" + user.wallet_address.slice(-4) : "";
+    return [methodNames.wallet, user.payment_label, shortW].filter(Boolean).join(" · ");
+  }
+  if (method === "invoice") {
+    if (!user.payment_label && !user.billing_email) return "";
+    return [methodNames.invoice, user.payment_label, user.billing_email].filter(Boolean).join(" · ");
+  }
+  if (!user.payment_label && !user.payment_last4) return "";
+  return (
+    (methodNames[method] || "Payment") +
+    (user.payment_label ? " · " + user.payment_label : "") +
+    (user.payment_last4 ? " •••• " + user.payment_last4 : "") +
+    (method === "card" && user.payment_expiry ? " (" + user.payment_expiry + ")" : "")
+  );
+}
+
+function syncBillingFields() {
+  const method = $("bill-method")?.value || "card";
+  const labelTitle = $("bill-label-title");
+  const labelInput = $("bill-label");
+  const cardRow = $("bill-card-row");
+  const last4Wrap = $("bill-last4-wrap");
+  const last4Title = $("bill-last4-title");
+  const last4Input = $("bill-last4");
+  const expiryWrap = $("bill-expiry-wrap");
+  const walletWrap = $("bill-wallet-wrap");
+  const hint = $("bill-hint");
+
+  if (method === "wallet") {
+    if (labelTitle) labelTitle.textContent = "Wallet label";
+    if (labelInput) labelInput.placeholder = "e.g. Corporate Treasury";
+    if (cardRow) cardRow.hidden = true;
+    if (walletWrap) walletWrap.hidden = false;
+    if (hint) hint.textContent = "Your public Avalanche C-Chain / Fuji address is linked to your sponsorship certificates.";
+  } else if (method === "sepa") {
+    if (labelTitle) labelTitle.textContent = "Account holder / Bank label";
+    if (labelInput) labelInput.placeholder = "e.g. Erste Bank · Edgar";
+    if (cardRow) cardRow.hidden = false;
+    if (last4Wrap) last4Wrap.hidden = false;
+    if (last4Title) last4Title.textContent = "IBAN last 4 digits";
+    if (last4Input) last4Input.placeholder = "8910";
+    if (expiryWrap) expiryWrap.hidden = true;
+    if (walletWrap) walletWrap.hidden = true;
+    if (hint) hint.textContent = "Only the last 4 IBAN digits are stored for SEPA reference in your Supabase profile.";
+  } else if (method === "invoice") {
+    if (labelTitle) labelTitle.textContent = "Invoice reference / PO";
+    if (labelInput) labelInput.placeholder = "e.g. PO-2026-ESG";
+    if (cardRow) cardRow.hidden = true;
+    if (walletWrap) walletWrap.hidden = true;
+    if (hint) hint.textContent = "Corporate ESG invoices are sent to your billing email with your VAT/UID and Avalanche Fuji proof links.";
+  } else {
+    if (labelTitle) labelTitle.textContent = "Cardholder / Card label";
+    if (labelInput) labelInput.placeholder = "e.g. Visa Business · Edgar";
+    if (cardRow) cardRow.hidden = false;
+    if (last4Wrap) last4Wrap.hidden = false;
+    if (last4Title) last4Title.textContent = "Card last 4 digits";
+    if (last4Input) last4Input.placeholder = "4242";
+    if (expiryWrap) expiryWrap.hidden = false;
+    if (walletWrap) walletWrap.hidden = true;
+    if (hint) hint.textContent = "Only masked card references (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.";
+  }
+}
+
+if ($("bill-method")) $("bill-method").onchange = syncBillingFields;
+
+function renderCheckoutPayment(box, dialogEl) {
+  if (!box) return;
+  box.replaceChildren();
+  const saved = formatSavedPayment(currentUser);
+  const left = el("div");
+  left.append(
+    el("span", saved ? "Payment method: " : "Payment method: "),
+    el("strong", saved || "Not set yet")
+  );
+  const btn = el("button", saved ? "Change" : "Add payment", "text-link");
+  btn.type = "button";
+  btn.onclick = () => {
+    if (dialogEl?.open) dialogEl.close();
+    openAccountDialog({ accountTab: "billing" });
+  };
+  box.append(left, btn);
+}
+
 function populateAccountForms() {
   if (!currentUser) return;
   if ($("set-name")) $("set-name").value = currentUser.name || "";
@@ -1456,24 +1545,13 @@ function populateAccountForms() {
   if ($("bill-email")) $("bill-email").value = currentUser.billing_email || currentUser.email || "";
   if ($("bill-wallet")) $("bill-wallet").value = currentUser.wallet_address || "";
   if ($("bill-address")) $("bill-address").value = currentUser.billing_address || "";
+  syncBillingFields();
 
   const summary = $("billing-summary");
   if (summary) {
-    const methodNames = { card: "Card", sepa: "SEPA", invoice: "Corporate Invoice", wallet: "Avalanche Wallet" };
-    const bits = [];
-    if (currentUser.payment_label || currentUser.payment_last4) {
-      bits.push(
-        (methodNames[currentUser.payment_method_type] || "Payment") +
-        (currentUser.payment_label ? " · " + currentUser.payment_label : "") +
-        (currentUser.payment_last4 ? " •••• " + currentUser.payment_last4 : "") +
-        (currentUser.payment_expiry ? " (" + currentUser.payment_expiry + ")" : "")
-      );
-    }
-    if (currentUser.wallet_address) {
-      bits.push("Wallet " + currentUser.wallet_address.slice(0, 8) + "…" + currentUser.wallet_address.slice(-4));
-    }
-    summary.textContent = bits.length ? "Saved on file: " + bits.join(" · ") : "";
-    summary.hidden = !bits.length;
+    const saved = formatSavedPayment(currentUser);
+    summary.textContent = saved ? "Saved on file: " + saved : "";
+    summary.hidden = !saved;
   }
 }
 
@@ -1535,14 +1613,15 @@ if ($("acct-panel-settings")) {
 if ($("acct-panel-billing")) {
   $("acct-panel-billing").onsubmit = event => {
     event.preventDefault();
+    const method = $("bill-method").value;
     saveAccountPatch(
       {
-        payment_method_type: $("bill-method").value,
+        payment_method_type: method,
         payment_label: $("bill-label").value.trim(),
-        payment_last4: $("bill-last4").value.trim(),
-        payment_expiry: $("bill-expiry").value.trim(),
+        payment_last4: (method === "card" || method === "sepa") ? $("bill-last4").value.trim() : "",
+        payment_expiry: method === "card" ? $("bill-expiry").value.trim() : "",
         billing_email: $("bill-email").value.trim(),
-        wallet_address: $("bill-wallet").value.trim(),
+        wallet_address: method === "wallet" ? $("bill-wallet").value.trim() : "",
         billing_address: $("bill-address").value.trim()
       },
       event.currentTarget.querySelector('button[type="submit"]'),
@@ -1713,8 +1792,20 @@ async function fetchMe() {
   }
 }
 
+let certPollTimer = null;
+function pollPendingCertificates(remaining = 12) {
+  clearTimeout(certPollTimer);
+  if (!currentUser || remaining <= 0) return;
+  const hasPending = accountCertificates.some(c => !c.tx || c.tx === "pending");
+  if (!hasPending) return;
+  certPollTimer = setTimeout(async () => {
+    await fetchAccountCertificates();
+    pollPendingCertificates(remaining - 1);
+  }, 2500);
+}
+
 function openAccountDialog(options = {}) {
-  const { tab = "login", accountType = null, subtitle = null } = options;
+  const { tab = "login", accountType = null, subtitle = null, accountTab = null } = options;
   if (!currentUser) {
     setAuthTab(tab);
     if (accountType) setRegisterType(accountType);
@@ -1722,7 +1813,8 @@ function openAccountDialog(options = {}) {
       "Sign in or create an account to view your certificates, sponsor Vienna street trees, and download corporate ESG proofs.";
     mountGoogleButton();
   } else {
-    fetchAccountCertificates();
+    if (accountTab) setAccountSection(accountTab);
+    fetchAccountCertificates().then(() => pollPendingCertificates());
   }
   if (!$("account-dialog").open) $("account-dialog").showModal();
 }
@@ -1912,6 +2004,7 @@ function openSponsorDialog(target) {
   $("sponsor-amount").value = "10";
   document.querySelectorAll(".amount-chips .chip").forEach(c => c.classList.toggle("active", c.dataset.amount === "10"));
   $("sponsor-company").value = currentUser?.company || "";
+  renderCheckoutPayment($("sponsor-payment-info"), $("sponsor-dialog"));
   $("sponsor-dialog").showModal();
 }
 
@@ -1981,7 +2074,7 @@ $("sponsor-form").onsubmit = async event => {
     }
     $("sponsor-dialog").close();
     await Promise.all([fetchAccountCertificates(), refreshCompanies(), refresh()]);
-    openAccountDialog();
+    openAccountDialog({ accountTab: "certs" });
   } catch {
     errBox.textContent = "Server error while recording sponsorship.";
     errBox.hidden = false;
@@ -2114,6 +2207,7 @@ function openBatchDialog() {
   }
   $("batch-company").value = currentUser.company || "";
   $("batch-amount").value = "10";
+  renderCheckoutPayment($("batch-payment-info"), $("batch-dialog"));
   showBatchError("");
   if (!$("batch-dialog").open) $("batch-dialog").showModal();
   loadBatchItems();
@@ -2166,7 +2260,7 @@ $("batch-form").onsubmit = async event => {
     }
     $("batch-dialog").close();
     await Promise.all([fetchAccountCertificates(), refreshCompanies(), refresh()]);
-    openAccountDialog();
+    openAccountDialog({ accountTab: "certs" });
   } catch {
     showBatchError("Server error while recording bulk sponsorship.");
   } finally {
