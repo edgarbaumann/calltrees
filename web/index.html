@@ -3,20 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Call a Tree</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
-  <!-- Placeholder from the starter pack. Role C replaces this page with Grok Build. -->
-  <h1>Call a Tree</h1>
-  <p>Vienna's trees can talk now.</p>
-  <pre id="state">loading…</pre>
-  <p><small>Data: City of Vienna – data.wien.gv.at (CC BY 4.0)</small></p>
-  <script>
-    // One line to switch data source: "sample.json" (without server) or "/api/state" (with server).
-    const DATA_URL = "/api/state";
-    fetch(DATA_URL).then(r => r.json())
-      .then(d => document.getElementById("state").textContent = JSON.stringify(d, null, 2))
-      .catch(e => document.getElementById("state").textContent = "No data: " + e);
-  </script>
+<div class="page">
+  <header class="site-header no-print">
+    <div>
+      <h1>Call a Tree</h1>
+      <p class="tag">Vienna's trees can talk now.</p>
+    </div>
+    <div class="head-actions">
+      <div id="status" role="status" aria-live="polite">… Connecting</div>
+      <button id="speak" type="button" hidden>🔊 Enable voice</button>
+      <a class="btn stage-hide" id="talk" href="talk.html">🎙 Talk to the tree</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="map-wrap no-print">
+      <label class="check stage-hide" for="nearby">
+        <input id="nearby" type="checkbox" checked>
+        Show nearby trees (250 m)
+      </label>
+      <div id="map" role="region" aria-label="Map of the current tree"></div>
+      <div id="legend" class="legend" hidden></div>
+      <p id="map-fallback" hidden>
+        <a id="osm-link" href="https://www.openstreetmap.org/">Open in OpenStreetMap</a>
+      </p>
+    </div>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="h-tree">
+        <h2 id="h-tree" class="stage-hide">Current tree</h2>
+        <div id="tree"><p class="muted">Waiting for a call. Tell the tree where you are.</p></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-agent">
+        <h2 id="h-agent">What the agent did</h2>
+        <ol id="agent" class="steps"><li class="muted">Nothing yet.</li></ol>
+      </section>
+
+      <section class="card stage-hide" aria-labelledby="h-certs">
+        <h2 id="h-certs">Adoption certificates</h2>
+        <ul id="certs" class="certs"></ul>
+        <button id="print-cert" type="button" hidden>Print latest certificate</button>
+      </section>
+
+      <section class="card" id="impact" hidden aria-labelledby="h-impact">
+        <h2 id="h-impact">Impact proof</h2>
+        <div id="impact-list" class="impact-list"></div>
+      </section>
+
+      <section class="card stage-only" id="latest" hidden aria-labelledby="h-latest">
+        <h2 id="h-latest">Latest certificate</h2>
+        <div id="latest-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <article id="print-area" class="print-only"></article>
+
+  <footer>
+    Data: City of Vienna – data.wien.gv.at (CC BY 4.0) · Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Testnet play money only · Not an official City of Vienna service.
+  </footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
 </body>
 </html>
