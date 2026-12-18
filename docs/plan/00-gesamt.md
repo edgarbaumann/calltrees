@@ -6,6 +6,7 @@ Repo: https://github.com/nilsvonchossy-arch/call-a-tree (privat, Nils schaltet u
 ## Kurzfassung-5
 
 - **Was:** Wiens Straßenbäume sprechen. Man sagt, wo man steht, und der echte Baum daneben antwortet mit echten Daten aus dem offenen Baumkataster (233.911 Bäume ✅). Er sieht über die Kamera (Percept-1) und kann adoptiert werden: Die Patenschaft geht als Überweisung ins Avalanche-Testnetz Fuji (Spielgeld) und erscheint als Urkunde mit öffentlichem Link.
+- **Stand 13:35:** Baum spricht (ruckelt im Venue-WLAN), Tunnel läuft, Adressen per Sprache 5/5, 18 Bühnen-Bäume als Ersatz, Plan B `simulate.py` fertig. Seit 13:30 baut Claude Code Nils' Code-Teil.
 - **Kann schon (12:55):** Server mit `find_tree` (echter Baum in 1–2 s, spätestens nach 4,5 s Demo-Baum) ✅, Sprech-Seite `talk.html` mit `/api/token` ✅, Prüfbefehl `ALL OK` ✅, Ubuntu-Umgebung mit allen Paketen ✅, Test-Wallet ✅ (noch ohne Testgeld).
 - **Nie:** Schlüssel in Repo, Chat oder KI-Prompt. Konten und Geld nur Nils. Öffentlich schaltet nur Nils um 17:00. Kein „CO₂-Ausgleich“, kein „klimaneutral“.
 - **Womit:** Grok Build (alle), GitHub, Python-Server (FastAPI), Percept-1 über LiveKit Cloud (gratis), offene Daten Wien und Nominatim, web3 im Fuji-Testnetz, cloudflared-Tunnel ohne Konto.

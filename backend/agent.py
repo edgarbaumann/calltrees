@@ -30,9 +30,9 @@ VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie", fixed per sess
 INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
 TOOL_LIMIT_S = 4.8  # every tool answers in < 5 s (the server caps find_tree at 4.5 s, adopt at 4 s)
-GREETING = (
-    "Greet the visitor in one or two short sentences as a friendly Vienna street tree "
-    "and ask where they are standing right now (street and house number)."
+GREETING = (  # role B owns the wording: agent/instructions.md, section "## Greeting"
+    "Greet the visitor with one of the two greetings from the Greeting section of your "
+    "instructions, word for word, then listen."
 )
 
 

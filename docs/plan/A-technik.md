@@ -58,6 +58,14 @@ Windows blockiert auf deinem Laptop zwei Programmteile: `av` (für Percept-1) un
 
 ## Deine Blöcke
 
+**Stand 13:35 – Claude Code baut deinen Code-Teil (dein Wunsch 13:30), der Start-Lotse übernimmt Neustarts und Tunnel:**
+- ✅ Block 4: `find_tree` versteht englisch klingende Adressen (5/5), zweiter Versuch ohne Hausnummer, Protokollzeile je Werkzeug (a81c20d).
+- ✅ Block 6: 18 geprüfte Bühnen-Bäume als Ersatz in `backend/stage_trees.json`, Straßennamen gesäubert (8cc55cf).
+- ✅ Plan B: `python backend/simulate.py "Vienna University of Economics"` (8cc55cf).
+- ⏳ Block 5: Krypto anbinden, sobald Edgar `crypto/adoption.py` teilt. Die `GREETING`-Zeile, sobald Lukas `## Greeting` teilt.
+- ⏳ Ersatz-Seite `web/live.html`, falls Deans Seite um 14:00 nicht steht.
+Du: testen und sprechen, Patenschaft per Sprache, Bühne. Die Grok-Build-Aufträge unten sind für diese Blöcke nur noch Nachschlagewerk.
+
 ### Block 1 · 12:30–12:50 · Einrichtung (20 min)
 
 1. `.env.example` als `.env` kopieren. LiveKit-Schritte (5 min), dann `MAZED_API_KEY` aus der Mail (1 min), dann Testgeld (5 min).
