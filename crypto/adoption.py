@@ -17,17 +17,23 @@ EXPLORER = "https://testnet.snowtrace.io/tx/"
 _LOCK = threading.Lock()
 
 
-def build_note(tree_id: int, amount: float, sponsor: str) -> str:
+def _note(prefix: str, amount: float, sponsor: str) -> str:
     name = sponsor.replace("|", "").replace("\r", "").replace("\n", "")
-    prefix = f"CallATree|tree:{tree_id}|sponsor:"
     suffix = f"|eur:{amount:g}"
     room = 200 - len(prefix) - len(suffix)
     if room < 1:
         name = ""
     elif len(name) > room:
         name = name[:room]
-    note = f"{prefix}{name}{suffix}"
-    return note[:200]
+    return f"{prefix}{name}{suffix}"[:200]
+
+
+def build_note(tree_id: int, amount: float, sponsor: str) -> str:
+    return _note(f"CallATree|tree:{tree_id}|sponsor:", amount, sponsor)
+
+
+def build_pothole_note(pothole_id: int, amount: float, sponsor: str) -> str:
+    return _note(f"CallATree|pothole:{pothole_id}|sponsor:", amount, sponsor)
 
 
 def _credentials() -> tuple[str, str]:
@@ -67,7 +73,7 @@ def _account(w3: Web3, key: str):
         raise RuntimeError("FUJI_PRIVATE_KEY invalid") from None
 
 
-def _sign(tree_id: int, amount: float, sponsor: str, *, for_send: bool) -> dict:
+def _sign(tree_id: int, amount: float, sponsor: str, *, for_send: bool, note: str | None = None) -> dict:
     url, key = _credentials()
     w3 = _web3(url, 3)
     chain_id = int(w3.eth.chain_id)
@@ -75,7 +81,7 @@ def _sign(tree_id: int, amount: float, sponsor: str, *, for_send: bool) -> dict:
         raise RuntimeError(f"wrong chain id {chain_id}")
     account = _account(w3, key)
     address = account.address
-    note = build_note(tree_id, amount, sponsor)
+    note = note or build_note(tree_id, amount, sponsor)
     data = Web3.to_hex(text=note)
     pay = w3.to_wei(VALUE_AVAX, "ether")
     estimate_value = pay if for_send else 0
@@ -128,8 +134,7 @@ def dry_run(tree_id: int, amount: float, sponsor: str) -> str:
     return "DRY RUN - not sent: " + signed_hash
 
 
-def send_adoption(tree_id: int, amount: float, sponsor: str) -> str:
-    built = _sign(tree_id, amount, sponsor, for_send=True)
+def _broadcast(built: dict) -> str:
     w3 = built["w3"]
     tx_hash = built["sent"]
     link = EXPLORER + Web3.to_hex(tx_hash)
@@ -140,6 +145,15 @@ def send_adoption(tree_id: int, amount: float, sponsor: str) -> str:
     if int(receipt["status"]) == 0:
         raise RuntimeError("transaction failed")
     return link
+
+
+def send_adoption(tree_id: int, amount: float, sponsor: str) -> str:
+    return _broadcast(_sign(tree_id, amount, sponsor, for_send=True))
+
+
+def send_pothole(pothole_id: int, amount: float, sponsor: str) -> str:
+    note = build_pothole_note(pothole_id, amount, sponsor)
+    return _broadcast(_sign(pothole_id, amount, sponsor, for_send=True, note=note))
 
 
 if __name__ == "__main__":

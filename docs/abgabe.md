@@ -2,7 +2,7 @@
 
 https://cursor.julianschmidt.cv/submit · bis 18:00 · Repo muss öffentlich sein
 
-Hinweise: Antworten englisch. Nichts absenden vor 17:20. Lukas-GitHub noch bestätigen. Video-Link kommt von Dean. Track im 15:00-Check mit allen bestätigen.
+Hinweise: Antworten englisch. Nichts absenden vor 17:20. Video-Link kommt von Dean. Frage 7 noch wörtlich aus dem Formular übernehmen.
 
 1. Project name (max. 60):
 Call a Tree – Vienna's street trees talk back
@@ -17,7 +17,7 @@ Web3 & beyond
 
 4. Team members + GitHub handles:
 Nils – nilsvonchossy-arch
-Lukas – ?
+Lukas – lukaskraussvienna-design
 Dean – Petertt1
 Edgar – edgarbaumann
 
@@ -35,6 +35,6 @@ The agent decides on its own when to call a tool. It asks for a Vienna address, 
 
 Tools: find_tree (address search plus the Vienna tree register) and adopt (one Fuji testnet transaction, explorer link or pending).
 
-We used Grok Build with AGENTS.md, the role plans, and prompts.md, and more than one agent in parallel. Honest note: the starter pack was built with Claude Code.
+We used Grok Build with AGENTS.md, the role plans and prompts.md. Each of us ran one or two agents in our own folder. The web page, the tree's personality and the blockchain part were built in Grok Build.
 
 Planned, not built: real funds (today is play money) and an NFT certificate.

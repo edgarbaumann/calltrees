@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/live.html" },
+    { "source": "/api/state", "destination": "/sample.json" }
+  ]
+}

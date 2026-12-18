@@ -74,7 +74,10 @@ def check(arg: str) -> int:
     same = sender is not None and receiver is not None and sender.lower() == receiver.lower()
     mark(same, "sender is receiver" if same else "sender is not receiver")
     note = _note(tx["input"])
-    mark(note.startswith("CallATree|tree:"), "note starts with CallATree|tree:")
+    mark(
+        note.startswith("CallATree|tree:") or note.startswith("CallATree|pothole:"),
+        "note starts with CallATree|tree: or CallATree|pothole:",
+    )
     print("\n".join(lines))
     print(note)
     print(link)

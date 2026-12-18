@@ -3,50 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Talk to a tree – Call a Tree</title>
-  <!-- Ownership: role A owns the <script> (connection logic), role C owns HTML and CSS. -->
-  <style>
-    :root { --bg:#f6f7f6; --fg:#1d2420; --muted:#5b665f; --card:#fff; --line:#d9dfdb; --accent:#2f7d4f; --on-accent:#fff; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#121614; --fg:#e7ece9; --muted:#a3ada7; --card:#1b201d; --line:#2d3530; --accent:#5fbf86; --on-accent:#0d1a12; }
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font:1rem/1.5 system-ui, "Segoe UI Variable", -apple-system, sans-serif; background:var(--bg); color:var(--fg); }
-    main { max-width:40rem; margin:0 auto; padding:1.5rem 1rem 3rem; display:grid; gap:1rem; }
-    h1 { font-size:1.75rem; margin:0; }
-    p { margin:0; color:var(--muted); }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem; display:grid; gap:.75rem; }
-    video { width:100%; border-radius:8px; background:#000; aspect-ratio:4/3; object-fit:cover; }
-    .row { display:flex; gap:.5rem; flex-wrap:wrap; }
-    button { min-height:44px; padding:0 1.25rem; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; cursor:pointer; }
-    button.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
-    button:disabled { opacity:.5; cursor:default; }
-    button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    #status { font-weight:600; color:var(--fg); }
-    small { color:var(--muted); }
-  </style>
+  <title>Talk to a tree · Call a Tree</title>
+  <link rel="icon" href="assets/tree.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="talk.css">
 </head>
-<body>
-<main>
-  <h1>Talk to a tree</h1>
-  <p>Say where you are in Vienna, and the real street tree next to you answers. Show it a leaf with your camera. English only.</p>
-
-  <section class="card" aria-live="polite">
-    <div id="status">■ Not connected</div>
-    <video id="preview" autoplay muted playsinline aria-label="Your camera"></video>
-    <div class="row">
-      <button id="start" class="primary">Start talking</button>
-      <button id="flip" disabled>Switch camera</button>
-      <button id="stop" disabled>End</button>
+<body class="call" id="night">
+  <header class="masthead">
+    <div class="wrap bar">
+      <a class="brand" href="live.html"><img src="assets/tree.svg" alt="" width="42" height="42">Call a Tree</a>
+      <a class="back" href="live.html"><svg class="icon"><use href="assets/icons.svg#back"/></svg>Back to map</a>
     </div>
-    <small>Camera and microphone are needed. Works on https or on localhost.</small>
-  </section>
-
-  <p><a href="/">See the tree on the map</a></p>
-  <small>Data: City of Vienna – data.wien.gv.at (CC BY 4.0)</small>
-  <div id="audio" hidden></div>
-</main>
+  </header>
+  <main class="wrap call-layout">
+    <div class="intro">
+      <h1>Talk to <em>a tree.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
+      <p>Allow microphone access and speak in English. Your camera lets the tree see what you show it.</p>
+    </div>
+    <section class="call-panel" aria-label="Call controls and camera">
+      <div class="video-frame">
+        <video id="preview" autoplay muted playsinline aria-label="Your camera"></video>
+        <div id="status" role="status">■ Not connected</div>
+      </div>
+      <div class="call-actions">
+        <button id="start" class="primary"><svg class="icon"><use href="assets/icons.svg#mic"/></svg>Start talking</button>
+        <button id="flip" disabled><svg class="icon"><use href="assets/icons.svg#camera"/></svg>Switch camera</button>
+        <button id="stop" disabled><svg class="icon"><use href="assets/icons.svg#end"/></svg>End</button>
+      </div>
+    </section>
+    <ol class="guide">
+      <li><strong>Share an address</strong>“I’m at Argentinierstraße 20 in Vienna.”</li>
+      <li><strong>Get to know the tree</strong>Ask when it was planted, or show it a leaf.</li>
+      <li><strong>Adopt it if you like</strong>Give your first name and an amount from €1 to €50 in testnet play money.</li>
+    </ol>
+    <div id="audio" hidden></div>
+  </main>
+  <footer class="wrap foot">
+    <span>Data: City of Vienna – <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">data.wien.gv.at</a> (CC BY 4.0)</span>
+    <span>Avalanche Fuji testnet · Play money only</span>
+  </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
 <script>
@@ -54,6 +49,7 @@
   const $ = (id) => document.getElementById(id);
   const NO_VOICE_LIMIT_MS = 20000; // no tree voice after 20 s: hang up and offer a retry
   let room = null;
+  let roomName = null;
   let facing = "environment"; // back camera first: point the phone at the tree
   let voiceTimer = null;
   let heard = false; // tree audio arrived
@@ -63,12 +59,30 @@
     $("start").disabled = connected; $("flip").disabled = !connected; $("stop").disabled = !connected;
   }
 
+  function endRoom(name) {
+    if (!name) return Promise.resolve();
+    const body = JSON.stringify({ room: name });
+    return fetch("/api/end", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+      signal: AbortSignal.timeout(4000),
+    }).catch((err) => console.error(err));
+  }
+
   async function hangUp(statusText) {
     clearTimeout(voiceTimer);
-    const r = room; room = null;
+    const r = room;
+    const name = roomName;
+    room = null;
+    roomName = null;
+    const ending = endRoom(name);
     if (r) { try { await r.disconnect(); } catch (e) { console.error(e); } }
+    await ending;
     $("preview").srcObject = null;
     $("audio").replaceChildren();
+    document.querySelectorAll("body > audio").forEach((el) => el.remove());
     setButtons(false);
     if (statusText) setStatus(statusText);
   }
@@ -95,12 +109,16 @@
     try {
       const res = await fetch("/api/token", { signal: AbortSignal.timeout(4500) });
       if (!res.ok) throw new Error("token: " + res.status + " " + (await res.text()));
-      const { server_url, participant_token } = await res.json();
+      const { server_url, participant_token, room: nextRoom } = await res.json();
+      roomName = nextRoom || null;
       room = new Room();
       heard = false;
       room.on(RoomEvent.TrackSubscribed, (track) => {
         if (track.kind !== "audio") return;
-        $("audio").appendChild(track.attach());
+        const el = track.attach();
+        el.autoplay = true;
+        el.setAttribute("playsinline", "");
+        document.body.appendChild(el);
         heard = true;
         clearTimeout(voiceTimer);
         setStatus("▶ The tree is talking – say where you are");
@@ -108,12 +126,21 @@
       room.on(RoomEvent.Disconnected, () => { if (room) hangUp("■ Call ended"); });
       await room.connect(server_url, participant_token);
       await room.startAudio();
-      await room.localParticipant.setMicrophoneEnabled(true);
+      let mic = false;
+      try {
+        await room.localParticipant.setMicrophoneEnabled(true);
+        mic = true;
+      } catch (err) {
+        console.error(err);
+      }
       const camera = await startCamera();
       setButtons(true);
       if (!heard) {
-        setStatus(camera ? "? Connected – waiting for the tree" : "? Connected without camera – waiting for the tree");
+        if (!mic) setStatus("? Microphone blocked – allow it, press End, then Start talking");
+        else setStatus(camera ? "? Connected – waiting for the tree" : "? Connected without camera – waiting for the tree");
         voiceTimer = setTimeout(() => { if (!heard) hangUp("■ The tree did not answer. Press “Start talking” to try again."); }, NO_VOICE_LIMIT_MS);
+      } else if (!mic) {
+        setStatus("▶ The tree is talking – microphone is blocked");
       } else if (!camera) {
         setStatus("▶ The tree is talking (no camera) – say where you are");
       }
@@ -132,8 +159,13 @@
   };
 
   $("stop").onclick = () => hangUp("■ Call ended");
-  // Percept-1 allows only 5 calls at once: free the call when the tab closes or reloads.
-  window.addEventListener("pagehide", () => { if (room) room.disconnect(); });
+  // Percept-1 allows only 5 calls at once: delete the room when the tab closes.
+  window.addEventListener("pagehide", () => {
+    if (roomName && navigator.sendBeacon) {
+      navigator.sendBeacon("/api/end", new Blob([JSON.stringify({ room: roomName })], { type: "application/json" }));
+    }
+    if (room) room.disconnect();
+  });
 </script>
 </body>
 </html>

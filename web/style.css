@@ -1,0 +1,374 @@
+@font-face{font-family:"DM Sans";src:url(assets/fonts/dm-sans.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:Fraunces;src:url(assets/fonts/fraunces.woff2) format("woff2");font-weight:400 750;font-display:swap}
+@font-face{font-family:Fraunces;src:url(assets/fonts/fraunces-italic.woff2) format("woff2");font-style:italic;font-weight:400 750;font-display:swap}
+
+:root {
+  --paper: #faf9f3;
+  --surface: #fffef9;
+  --sky: #fff6df;
+  --ink: #142f24;
+  --body: #36493e;
+  --muted: #647064;
+  --line: #dfdfd3;
+  --green: #16563a;
+  --tint: #e7f1e4;
+  --warn: #8d5211;
+  --serif: Fraunces, Georgia, serif;
+  --sans: "DM Sans", sans-serif;
+  --round: 22px;
+  --gap: clamp(20px, 1.8vw, 32px);
+  --lift: 0 2px 6px #21362706, 0 9px 24px #21362704;
+}
+:root[data-theme="dark"], .call:target {
+  color-scheme: dark;
+  --paper: #11221b;
+  --surface: #192f26;
+  --sky: #15291e;
+  --ink: #fff9e7;
+  --body: #e3e7d8;
+  --muted: #bac8b9;
+  --line: #395044;
+  --green: #add798;
+  --tint: #264636;
+  --warn: #f0c77c;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ul, ol, dl, p, dd { margin: 0 }
+body { color: var(--body); background: var(--paper); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased }
+[hidden] { display: none !important }
+h1, h2, h3, .brand { font-family: var(--serif); color: var(--ink); font-weight: 530; line-height: 1.05; letter-spacing: -.045em; text-wrap: balance }
+a, button, input, summary { color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+a { text-decoration: none }
+button, summary { background: none; border: 0; padding: 0; cursor: pointer }
+button:disabled { opacity: .48; cursor: default }
+a, button, summary { transition: background .2s, color .2s, transform .2s }
+:focus-visible { outline: 3px solid #d48513; outline-offset: 3px }
+button:active:not(:disabled), .primary:active { transform: translateY(1px) }
+.icon { width: 20px; height: 20px; display: inline-block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%) }
+.wrap { width: min(87.5%, 1360px); margin-inline: auto }
+.masthead { position: relative; z-index: 5; border-bottom: 1px solid var(--line); background: var(--surface) }
+.bar, .brand, .tools, .round, nav, summary, .hero-actions, .primary, .how, .foot, #stage-link, .eyebrow, dt, .place, .map-link, .map-button, .input-row, .back {
+  display: flex; align-items: center;
+}
+.bar { height: clamp(74px, 5.55vw, 90px); justify-content: space-between; gap: 20px }
+.brand { font-size: clamp(26px, 2vw, 34px); font-weight: 640; gap: 10px; white-space: nowrap }
+.brand img { width: 1.45em; height: 1.45em }
+.call:target .brand img, [data-theme=dark] .brand img, [data-theme=dark] #specimen:not(.botanical) { filter: brightness(0) invert(94%) sepia(15%) }
+nav { gap: clamp(26px, 3.1vw, 56px); color: var(--body); height: 100%; font-size: 15px; font-weight: 550 }
+nav > * { position: relative; display: flex; gap: 7px; align-items: center; height: 100% }
+#count { font-size: 12px; min-width: 20px; padding: 1px 5px; background: var(--tint); color: var(--green); border-radius: 12px; font-weight: 700 }
+.stage-status { font-weight: 650; color: var(--green) }
+nav [aria-current], nav > :hover, .how:hover, .back:hover { color: var(--green) }
+nav [aria-current] { font-weight: 730 }
+nav > *::after { content: ""; height: 3px; border-radius: 2px; position: absolute; background: var(--green); bottom: -1px; width: 100%; transform: scaleX(0); transition: transform .2s }
+nav [aria-current]::after, nav > :hover::after { transform: scaleX(1) }
+.tools { gap: 15px }
+.round { width: 42px; height: 42px; justify-content: center; flex-shrink: 0; border-radius: 50%; color: var(--ink); border: 1px solid var(--line) }
+.round:hover, .popover button:hover, summary:hover { background: var(--tint) }
+#menu-toggle { display: none }
+details { position: relative }
+summary { justify-content: center; gap: 9px; font-size: 14px; font-weight: 650; min-height: 40px; padding: 0 14px; list-style: none; border-radius: 32px; color: var(--green); background: var(--tint) }
+summary::-webkit-details-marker { display: none }
+summary .icon { width: 15px; height: 15px; stroke-width: 2.2 }
+details[open] summary .icon { transform: rotate(180deg) }
+.dot { height: 8px; width: 8px; background: #2b9859; border-radius: 100%; box-shadow: 0 0 0 4px #33995919 }
+.offline .dot { background: #bd7816 }
+.popover { position: absolute; z-index: 10; top: calc(100% + 10px); right: 0; width: max-content; padding: 8px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 40px #0f271c22; font-size: 14px }
+.popover > * { display: block; padding: 10px 14px; text-align: left; width: 100%; border-radius: 9px }
+.popover strong { color: var(--muted); font-weight: 500; font-size: 13px }
+.popover button { color: var(--green); font-weight: 650 }
+
+/* The skyline bleeds into the paper, leaving the title as selectable text. */
+.hero { position: relative; isolation: isolate; overflow: hidden; background: var(--sky); border-bottom: 1px solid #4f5c2f1f }
+.panorama { position: absolute; inset: 0 0 0 auto; width: min(68%, 1330px); z-index: -1; background: url(assets/vienna.webp) right center / 100% 100% no-repeat; mask-image: linear-gradient(90deg, transparent, #000 26%) }
+[data-theme=dark] .panorama { filter: brightness(.64) saturate(.85); mask-image: linear-gradient(90deg, transparent 4%, #000 46%) }
+.hero-copy { padding-block: clamp(38px, 3.3vw, 61px) clamp(42px, 3.5vw, 66px) }
+h1 { font-size: clamp(64px, 5.75vw, 96px); line-height: .99; letter-spacing: -.047em; font-weight: 510 }
+h1 em { font-weight: 480; color: var(--green) }
+.rays { width: .56em; height: .54em; color: #e8a222; vertical-align: .23em; margin-left: .1em; transform: rotate(-7deg) }
+.hero-copy p { margin-block: 20px 26px; font-size: clamp(17px, 1.32vw, 22px); line-height: 1.48; letter-spacing: -.012em; max-width: 29em }
+.hero-actions { gap: 29px }
+.primary, .how { font-weight: 650; justify-content: center; gap: 10px; letter-spacing: -.015em; white-space: nowrap }
+.primary { display: inline-flex; background: #13563a; color: #fffef6; border-radius: 60px; padding: 0 27px; min-height: 54px; font-size: 17px; box-shadow: inset 0 1px #ffffff18, 0 3px 6px #173a1b10 }
+.primary:hover:not(:disabled) { background: #0a402d; transform: translateY(-2px) }
+[data-theme=dark] .primary { background: var(--green); color: var(--paper) }
+[data-theme=dark] .primary:hover { background: #c4e7ac }
+.primary .icon { width: 21px; height: 21px; stroke-width: 2 }
+.how { min-height: 48px; color: var(--ink) }
+.how .icon { width: 23px; height: 23px }
+.how:hover { text-decoration: underline; text-underline-offset: 5px }
+.voice { position: absolute; top: 28%; right: 10.2%; display: flex; align-items: center; justify-content: center; gap: 4px; background: #fffef1; width: clamp(91px, 7.3vw, 126px); aspect-ratio: 1.85; border-radius: 100px; box-shadow: 0 5px 25px #0b2f2329; transform: rotate(-5deg) }
+.voice::after { content: ""; position: absolute; right: 13%; bottom: -17%; width: 22%; height: 38%; background: #fffef1; clip-path: polygon(0 0, 80% 0, 100% 100%, 30% 55%) }
+.voice:hover { transform: rotate(0) scale(1.07) }
+.voice span { background: #1c5836; width: 4px; border-radius: 3px; height: 15%; animation: speak 1.7s ease-in-out infinite alternate }
+.voice span:nth-child(2n) { height: 33%; animation-delay: -.6s }
+.voice span:nth-child(3n) { height: 52%; animation-delay: -.85s }
+.voice span:nth-child(5) { height: 63%; animation-delay: -1.2s }
+.voice span:last-child { height: 17% }
+@keyframes speak { 0%, 40%, 80% { scale: 1 1 } 25%, 65%, 100% { scale: 1 .5 } }
+
+/* Tree profile */
+.explorer { display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: var(--gap); padding-top: clamp(25px, 2.35vw, 40px) }
+.profile, .map-stage, #stage-cert { border: 1px solid var(--line); background: var(--surface); border-radius: var(--round); box-shadow: var(--lift); position: relative; overflow: hidden }
+.profile { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; min-height: 315px; padding: clamp(24px, 2.2vw, 38px) clamp(24px, 2.4vw, 42px) clamp(22px, 1.85vw, 32px) }
+.identity { position: relative; z-index: 1; overflow-wrap: anywhere }
+.eyebrow { gap: 8px; color: var(--green); font-size: 12px; font-weight: 760; line-height: 1.25; text-transform: uppercase; letter-spacing: .13em }
+.eyebrow .icon { width: 19px; height: 19px; stroke-width: 2 }
+#tree-id { font-size: 13px; font-weight: 550; line-height: 1; color: var(--muted); letter-spacing: .025em; border-left: 1px solid var(--line); margin-left: 4px; padding-left: 12px; font-variant-numeric: tabular-nums }
+#tree-id:empty { display: none }
+#name { margin: 13px 0 4px; font-size: clamp(48px, 4vw, 70px); line-height: 1; font-weight: 520 }
+#name.long { font-size: clamp(34px, 3vw, 55px); line-height: 1.03 }
+#latin, #german, #name { max-width: 62% }
+#latin { font: italic 400 clamp(18px, 1.34vw, 22px)/1.44 var(--serif); color: var(--body); letter-spacing: -.01em }
+#german { color: var(--muted); font-size: 15px; margin-top: 2px }
+.place { gap: 7px; color: var(--body); font-weight: 550; font-size: 15px; margin-top: 19px; letter-spacing: -.01em }
+.place .icon { width: 18px; height: 18px; color: var(--green); stroke-width: 2 }
+#specimen { position: absolute; top: 0; right: 3%; height: min(30cqi, 80%); aspect-ratio: 1; background: url(assets/tree.svg) center/contain no-repeat; opacity: .18; pointer-events: none }
+#specimen.botanical { top: -10px; right: -2%; height: min(38cqi, calc(100% - 17px)); background: url(assets/botany.webp) 0 0 / 300% 200% no-repeat; opacity: 1 }
+#metrics { border-top: 1px solid var(--line); padding-top: 21px; margin-top: 23px; display: grid; grid-template-columns: repeat(4,1fr) }
+#metrics > div { padding-left: clamp(12px, 1.25vw, 26px); border-left: 1px solid var(--line) }
+#metrics > div:first-child { padding-left: 0; border: 0 }
+dt { gap: 7px; color: var(--muted); font-size: 14px; font-weight: 550 }
+dt .icon { color: var(--green); width: 19px; height: 19px }
+dd { color: var(--ink); font-weight: 650; font-size: clamp(19px, 1.5vw, 26px); margin-top: 4px; letter-spacing: -.035em; line-height: 1.25 }
+.foot { padding: 22px 0 26px; justify-content: space-between; color: var(--muted); gap: 16px; font-size: 13px }
+.foot a:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 4px }
+#stage-link, .back { gap: 7px; font-weight: 600 }
+#stage-link .icon { width: 17px; height: 17px }
+
+/* Map controls sit above Leaflet's layers but inside the map stacking context. */
+#map-holder { min-width: 0 }
+.map-stage { isolation: isolate; height: 100%; background: #e8ebd9; color: #173c2b }
+#map { position: absolute; inset: 0; z-index: 0; font-family: var(--sans); background: #e8ebd9 }
+#map .leaflet-tile-pane { filter: saturate(.53) sepia(.17) hue-rotate(26deg) brightness(1.025) }
+[data-theme=dark] #map .leaflet-tile-pane { filter: invert(.9) hue-rotate(155deg) saturate(.74) }
+#map .leaflet-control-attribution { font-size: 10px; color: #34493e; background: #ffffffc9; border-top-left-radius: 6px; padding: 1px 5px }
+#map .leaflet-control-attribution a { color: #25553e }
+.map-button, .map-link, #map .leaflet-control-zoom, #legend { background: #fffef9; box-shadow: 0 2px 6px #172f1e15, 0 3px 14px #172f1e0f; border: 1px solid #142b1a15; border-radius: 12px }
+.map-button, .map-link, #legend { position: absolute; z-index: 1 }
+.map-button, .map-link { height: 42px; justify-content: center }
+.map-button { width: 42px; right: 17px }
+.map-button:hover, .map-link:hover, #map .leaflet-control-zoom a:hover { background: #eff5e9 }
+.map-link { top: 17px; left: 17px; font-size: 14px; padding: 0 13px; font-weight: 650; gap: 8px; max-width: calc(100% - 93px) }
+.map-link .icon { width: 18px; height: 18px }
+.map-link .icon:last-child { width: 15px; height: 15px; margin-left: 2px }
+.map-link span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#expand-map { top: 17px }
+#center-map { bottom: 116px }
+#map .leaflet-control-zoom { margin: 0 17px 9px 0; overflow: hidden }
+#map .leaflet-control-zoom a { width: 40px; height: 40px; display: grid; place-items: center; color: #173c2b; background: transparent; font: 460 24px/1 var(--sans); border-color: #e2e4da }
+#map .leaflet-control-zoom a.leaflet-disabled { color: #a4aea7 }
+#map-note { position: absolute; inset: 0; display: grid; place-items: center; background: #e8ebd9; padding: 22%; line-height: 1.5; text-align: center }
+.unavailable #center-map, .unavailable #expand-map, .unavailable #legend { display: none }
+#legend { bottom: 22px; left: 16px; padding: 6px 12px; font-size: 12px; font-weight: 600 }
+#legend span::before { content: ""; display: inline-block; margin-right: 5px; background: #41886e; width: 9px; height: 9px; border-radius: 50% }
+#legend #road-key::before { background: #c77519 }
+#legend span + span:not(:first-child) { margin-left: 6px }
+.tree-pin::before { content: ""; position: absolute; left: 50%; top: 100%; width: 90px; height: 90px; border: 1px solid #28774755; background: #39925a28; transform: translate(-50%, -50%); border-radius: 50% }
+.pin { display: grid; place-items: center; position: relative; border: 3px solid white; background: #155c3a; box-shadow: 1px 3px 10px #0f332d40; border-radius: 50% 50% 50% 12%; width: 54px; height: 54px; transform: rotate(-45deg) }
+#map .pin img { width: 32px; height: 32px; transform: rotate(45deg); filter: brightness(0) invert(1) }
+#map .leaflet-tooltip { font: 600 14px/1.5 var(--sans); padding: 8px 13px; border: 0; border-radius: 8px; color: #163626; white-space: normal; width: max-content; max-width: min(230px,60vw); overflow-wrap: anywhere }
+body:has(dialog[open]) { overflow: hidden }
+dialog { width: min(550px, 92vw); max-width: none; max-height: 87dvh; padding: 38px; border: 1px solid var(--line); background: var(--surface); color: var(--body); border-radius: 25px; box-shadow: 0 18px 90px #0f291e30; overflow-wrap: anywhere }
+dialog[open] { animation: enter .2s ease-out }
+@keyframes enter { from { opacity: 0; transform: translateY(8px) } }
+dialog::backdrop { background: #12281f65; backdrop-filter: blur(5px) }
+dialog .close { position: absolute; top: 24px; right: 24px }
+dialog h2 { font-size: 38px; padding-right: 36px; margin-bottom: 14px }
+dialog h3 { font-size: 26px; margin-bottom: 16px }
+dialog ul, .guide { list-style: none; padding: 0 }
+dialog p { margin-block: 10px }
+.guide { counter-reset: step; margin-top: 20px }
+.guide li { counter-increment: step; position: relative; padding: 2px 0 22px 50px }
+.guide li::before { content: counter(step); position: absolute; left: 0; top: 4px; background: var(--tint); color: var(--green); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 100%; font-weight: 650 }
+.guide li strong, .certificate strong { display: block; color: var(--ink); margin-bottom: 3px; font-size: 17px }
+#large-map { width: 92vw; height: 87dvh; padding: 0; overflow: hidden }
+#certificates { width: min(640px, 94vw) }
+.hint, .certificate small { color: var(--muted); font-size: 14px }
+.text-link { color: var(--green); font-weight: 700 }
+.pending { color: var(--warn) }
+.empty { padding: 20px 0 0 }
+.certificate { padding: 18px 0; display: flex; justify-content: space-between; gap: 16px; font-size: 15px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.certificate div:last-child { text-align: right; align-self: center; flex-shrink: 0 }
+.fresh { animation: highlight 3s ease-out }
+@keyframes highlight { from { background: var(--tint) } }
+#impact-root { padding: 22px; border-radius: 14px; font-size: 15px; background: var(--tint) }
+#impact-root strong { display: block; margin-top: 16px }
+#pothole-form { margin: 20px 0 }
+#pothole-form label { font-weight: 650; display: block; margin: 8px 0 }
+.input-row { gap: 12px }
+.input-row input { flex: 1; background: var(--paper); min-width: 0; border: 1px solid var(--line); border-radius: 14px; padding: 13px }
+.input-row .primary { padding-inline: 20px; font-size: 16px }
+
+/* The projector view prioritizes the selected tree and latest certificate. */
+.stage :is(nav,.tools,.hero,#stage-link,.map-button,#legend) { display: none }
+.stage main { display: grid; min-height: calc(100dvh - clamp(74px, 5.55vw, 90px) - 70px) }
+.stage .wrap { width: 94% }
+.stage .explorer { grid-template-columns: 1.05fr 1fr; grid-template-rows: 1fr auto; padding-top: 2.5vh }
+.stage #map-holder { grid-column: 1; grid-row: 1 / 3; min-height: 60vh }
+.stage .profile, #stage-cert { grid-column: 2; padding: clamp(20px, 2.75vh, 52px) clamp(22px, 2vw, 52px) }
+.stage #name { font-size: clamp(60px, min(7.6vw, 12vh), 158px) }
+.stage #name.long { font-size: clamp(44px, 4vw, 90px) }
+.stage :is(#latin,#german,.place,.certificate, #stage-cert) { font-size: clamp(22px,1.8vw,42px) }
+.stage :is(.eyebrow,#tree-id,dt,.certificate small) { font-size: clamp(16px,1.27vw,28px) }
+.stage #metrics { margin-top: 3vh; padding-top: 2.5vh }
+.stage :is(dd,.certificate strong) { font-size: clamp(25px,2vw,48px) }
+.stage .certificate { border: 0; padding: 0 }
+.stage .foot { padding: 17px 0 }
+.stage #stage-cert > p { font-size: .82em }
+.stage .place { max-width: none }
+@media (min-width: 1930px) {
+  .hero-copy { margin-left: calc(50% - 680px) }
+  .panorama { width: 66%; background-size: cover; background-position: center 62% }
+}
+@media (max-width: 1260px) {
+  .wrap { width: 90% }
+  .hero-copy { padding-block: 36px 40px }
+  .hero-copy p { margin-block: 18px 22px }
+  .place { font-size: 14px }
+  .stage .certificate { gap: 12px; font-size: 1.7vw }
+  .stage .certificate strong { font-size: 1.95vw }
+  .stage #metrics { margin-top: 2vh; padding-top: 2vh }
+}
+@media (max-width: 1080px) {
+  .wrap { width: 92% }
+  .hero-copy p { max-width: 38%; font-size: 16px }
+  .break { display: none }
+  h1 { font-size: 6vw }
+  .tools { gap: 10px }
+  .hero-actions { gap: 20px }
+  .hero-actions .primary { padding-inline: 21px; font-size: 16px; min-height: 50px }
+  .how { font-size: 15px; gap: 7px }
+  .panorama { mask-image: linear-gradient(90deg, transparent 6%, #000 32%) }
+  .profile { padding: 22px; min-height: 290px }
+  #metrics > div { padding-left: 9px }
+  dt { gap: 5px; font-size: 13px }
+  #metrics { padding-top: 17px; margin-top: 17px }
+  .place { margin-top: 14px }
+}
+@media (min-width: 941px) and (max-height: 920px) {
+  body:not(.stage) .bar { height: min(8.4vh, 76px); min-height: 64px }
+  .hero-copy { padding-block: clamp(29px, 3.8vh, 36px) clamp(30px, 4.2vh, 40px) }
+  .hero-copy h1 { font-size: max(56px, min(5.75vw, 8.6vh)) }
+  .hero-copy p { margin-block: 17px 22px; font-size: clamp(16px, 2.05vh, 19px) }
+  .panorama { background-size: cover; background-position: right 58% }
+  body:not(.stage) .explorer { padding-top: clamp(20px, 3vh, 28px) }
+  body:not(.stage) .profile { padding-block: clamp(20px, 2.8vh, 26px); min-height: 285px }
+  body:not(.stage) .foot { padding-block: 16px }
+}
+@media (min-width: 941px) and (max-height: 810px) {
+  body:not(.stage) #name { font-size: min(4vw, 50px) }
+  body:not(.stage) #name.long { font-size: 34px }
+  body:not(.stage) .place { margin-top: 12px }
+  body:not(.stage) #metrics { margin-top: 15px; padding-top: 15px }
+  body:not(.stage) .foot { padding-block: 12px }
+  .hero-copy p { margin-block: 14px 18px; line-height: 1.4 }
+  .hero-actions .primary { min-height: 48px }
+}
+@media (max-width: 940px) {
+  .bar { height: 68px }
+  #menu-toggle { display: flex }
+  nav { display: none; position: absolute; background: var(--surface); height: auto; top: 100%; left: 0; width: 100%; box-shadow: 0 15px 20px #15322413; padding: 8px 4vw 18px; border-block: 1px solid var(--line); font-size: 17px }
+  nav.shown { display: block }
+  nav > * { width: 100%; height: 48px; text-align: left }
+  nav > *::after { display: none }
+  .hero-copy { padding-block: 32px 35px }
+  .hero-copy p { max-width: 40%; margin-block: 15px 20px }
+  .hero-actions { gap: 15px }
+  .hero-actions .primary { padding-inline: 17px; font-size: 15px; min-height: 48px }
+  .hero .icon { width: 18px; height: 18px }
+  .panorama { width: 65%; background-size: cover; background-position: 70% center }
+  .voice { width: 72px; gap: 3px; right: 8% }
+  .voice span { width: 3px }
+  .explorer { grid-template-columns: minmax(0,1fr) }
+  #map-holder { min-height: 340px; height: 40vh }
+  .profile { padding: 26px 30px }
+  #metrics > div { padding-left: 22px }
+  .place { font-size: 15px }
+  .stage #metrics > div { padding-left: 7px }
+  .stage #metrics dt .icon { display: none }
+  .stage #map-holder { height: auto }
+}
+@media (max-width: 740px) {
+  .hero-copy { padding: 32px 0 0; text-align: center }
+  .hero { display: flex; flex-direction: column }
+  .hero-copy p { max-width: 380px; margin: 15px auto 18px; padding-inline: 6px; font-size: 16px }
+  .hero-actions { justify-content: center; gap: 22px }
+  .break { display: initial }
+  .panorama, [data-theme=dark] .panorama { position: relative; order: 2; width: 100%; height: clamp(212px, 51vw, 320px); margin-top: 0; background-size: cover; background-position: right 63%; mask-image: linear-gradient(transparent, #000 22%) }
+  h1 { font-size: clamp(46px, 12.5vw, 66px); line-height: 1 }
+  .rays { position: absolute; margin-left: .13em; margin-top: .13em }
+  .voice { top: auto; bottom: clamp(127px, 31vw, 193px); right: 11%; width: 66px; gap: 3px }
+  .voice span { width: 2.7px }
+  .stage .explorer { display: flex; flex-direction: column }
+  .stage #map-holder { min-height: 320px; height: 45vh }
+  .stage .profile { order: -1 }
+  .stage #name { font-size: 50px }
+  .stage .place, .stage #latin, .stage #german { font-size: 18px }
+  .stage #metrics dt { font-size: 14px }
+  .stage #metrics dd { font-size: 19px }
+  .foot { font-size: 12px; flex-wrap: wrap; gap: 12px }
+  .profile { padding: 24px }
+  #metrics > div { padding-left: 12px }
+  #map-holder { min-height: 308px }
+  .certificate { flex-wrap: wrap; gap: 8px }
+}
+@media (max-width: 540px) {
+  :root { --round: 18px; --gap: 16px }
+  .bar { height: 64px; gap: 8px }
+  .brand { font-size: 23px; gap: 6px }
+  .tools { gap: 6px }
+  summary { gap: 6px; min-height: 34px; font-size: 12px; padding: 0 10px }
+  summary .icon { width: 12px }
+  .dot { width: 6px; height: 6px }
+  .tools .round { width: 36px; height: 36px }
+  #menu-toggle { border: 0; width: 32px }
+  .popover { right: -66px }
+  .hero-copy p { max-width: 325px }
+  .break { display: none }
+  .hero-actions { gap: 19px }
+  .hero-actions .primary { gap: 8px; padding-inline: 19px }
+  .how { font-size: 14px; gap: 6px }
+  .explorer { padding-top: 17px }
+  .profile { padding: 22px 19px 19px; min-height: 275px }
+  .eyebrow { font-size: 10px; gap: 6px }
+  .eyebrow .icon { width: 16px; height: 16px }
+  #tree-id { font-size: 11px; padding-left: 9px; margin-left: 3px }
+  #specimen.botanical { top: 4px; right: -3%; height: min(38cqi, calc(100% - 31px)) }
+  #name { font-size: 42px; margin-top: 13px }
+  #name.long { font-size: 30px }
+  #latin { font-size: 16px; line-height: 1.3 }
+  #german,.place { font-size: 13px }
+  .place { margin-top: 17px; gap: 5px }
+  .place .icon { width: 15px; height: 15px }
+  #metrics > div { padding-left: 9px }
+  dt { font-size: 12px; gap: 4px }
+  dt .icon { width: 15px; height: 15px }
+  dd { font-size: 17px }
+  .foot { padding: 18px 0 25px; justify-content: center; text-align: center }
+  dialog { padding: 26px 21px; border-radius: 20px; font-size: 15px }
+  dialog h2 { font-size: 31px }
+  dialog .close { top: 18px; right: 16px }
+  .input-row { align-items: stretch; flex-direction: column }
+  .input-row input { font-size: 16px }
+  .certificate div:last-child { display: flex; justify-content: space-between; align-items: center; width: 100% }
+  .guide li { padding-left: 41px }
+  .guide li::before { width: 30px; height: 30px }
+  .map-link { font-size: 13px; max-width: calc(100% - 83px); left: 12px; top: 12px }
+  #expand-map { top: 12px }
+  .map-button { right: 12px }
+  #map .leaflet-control-zoom { margin-right: 12px }
+}
+@media (max-width: 378px) {
+  .brand { font-size: 20px }
+  .tools { gap: 3px }
+  .tools .round { width: 32px; height: 32px }
+  .hero-actions { gap: 13px }
+  .hero-actions .primary { padding-inline: 16px }
+  #metrics dt .icon { display: none }
+  dd { font-size: 16px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}

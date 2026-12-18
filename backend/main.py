@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend import trees
+from backend import potholes, trees
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -88,8 +88,9 @@ def _local_only(request: Request) -> None:
     raise HTTPException(403, "Only the tree agent may call this.")
 
 
-STATE: dict = {"current_tree": trees.DEMO_TREE, "adoptions": _load_adoptions()}
+STATE: dict = {"current_tree": trees.DEMO_TREE, "current_pothole": None, "adoptions": _load_adoptions()}
 TREES_SEEN: dict[int, dict] = {trees.DEMO_TREE["tree_id"]: trees.DEMO_TREE}
+POTHOLES_SEEN: dict[int, dict] = {}
 
 
 class FindTreeIn(BaseModel):
@@ -134,6 +135,78 @@ async def _preload_crypto() -> None:
     task = asyncio.create_task(load())
     BACKGROUND.add(task)
     task.add_done_callback(BACKGROUND.discard)
+
+
+@app.post("/api/find_pothole")
+async def find_pothole(body: FindTreeIn, request: Request) -> dict:
+    _local_only(request)
+    hole = await potholes.find_pothole(body.address, body.lat, body.lon)
+    STATE["current_pothole"] = hole
+    if hole.get("pothole_id"):
+        POTHOLES_SEEN[int(hole["pothole_id"])] = hole
+    return hole
+
+
+class FixPotholeIn(BaseModel):
+    pothole_id: int = Field(ge=1)
+    amount: float = Field(default=5, ge=1, le=50, allow_inf_nan=False)
+    sponsor: str = Field(default="Anonymous", min_length=1, max_length=60)
+    company: str | None = Field(default=None, max_length=80)
+
+
+async def _send_pothole_to_chain(entry: dict, sponsor_label: str) -> None:
+    try:
+        from crypto.adoption import send_pothole
+
+        async with CHAIN_LOCK:
+            tx_url = await asyncio.wait_for(
+                asyncio.to_thread(send_pothole, entry["pothole_id"], entry["amount"], sponsor_label),
+                timeout=CRYPTO_TIMEOUT_S,
+            )
+    except Exception as exc:
+        print(f"pothole #{entry['certificate_id']}: blockchain step failed, stays pending ({_safe_error(exc)})")
+        return
+    if tx_url:
+        async with STATE_LOCK:
+            entry["tx_url"] = str(tx_url)
+            await _save_adoptions()
+
+
+@app.post("/api/fix_pothole")
+async def fix_pothole(body: FixPotholeIn, request: Request) -> dict:
+    """Same certificate flow as adopt, for one rough street from OpenStreetMap. Play money."""
+    _local_only(request)
+    hole = POTHOLES_SEEN.get(body.pothole_id, {})
+    sponsor_label = f"{body.sponsor} ({body.company})" if body.company else body.sponsor
+    async with STATE_LOCK:
+        certificate_id = len(STATE["adoptions"]) + 1
+        entry = {
+            "certificate_id": certificate_id,
+            "kind": "pothole",
+            "pothole_id": body.pothole_id,
+            "tree_id": body.pothole_id,
+            "species": hole.get("kind") or "rough road",
+            "street": hole.get("street"),
+            "lat": hole.get("lat"),
+            "lon": hole.get("lon"),
+            "sponsor": body.sponsor,
+            "company": body.company,
+            "amount": body.amount,
+            "tx_url": None,
+            "time": datetime.now().strftime("%H:%M"),
+        }
+        STATE["adoptions"].append(entry)
+        await _save_adoptions()
+    task = asyncio.create_task(_send_pothole_to_chain(entry, sponsor_label))
+    BACKGROUND.add(task)
+    task.add_done_callback(BACKGROUND.discard)
+    try:
+        await asyncio.wait_for(asyncio.shield(task), timeout=ADOPT_WAIT_S)
+    except asyncio.TimeoutError:
+        pass
+    if entry["tx_url"]:
+        return {"ok": True, "tx_url": entry["tx_url"], "certificate_id": certificate_id}
+    return {"ok": False, "pending": True, "certificate_id": certificate_id}
 
 
 async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
