@@ -8,6 +8,7 @@ If anything fails or is slow, a fixed demo tree is returned with "demo": true.
 from __future__ import annotations
 
 import asyncio
+import difflib
 import gzip
 import json
 import math
@@ -21,6 +22,7 @@ from pathlib import Path
 import httpx
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+VIENNA_OGD_ADDRESS_URL = "https://data.wien.gv.at/daten/OGDAddressService.svc/GetAddressInfo"
 WFS_URL = "https://data.wien.gv.at/daten/geo"
 HEADERS = {"User-Agent": "call-a-tree-hackathon/0.1 (Grok Build Hackathon Vienna)"}
 TIMEOUT_S = 4.0  # per request
@@ -269,6 +271,126 @@ def _distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
     return round(2 * r * math.asin(math.sqrt(a)))
 
 
+def _phonetic_key(text: str) -> str:
+    """Normalize German/Vienna street spelling for resilient fuzzy matching."""
+    s = (text or "").lower().strip()
+    s = re.sub(r",?\s*\b(wien|vienna|austria|österreich)\b", "", s)
+    s = re.sub(r"\b1\d{3}\b", "", s)
+    s = re.sub(r"\s+\d+[a-z]?.*$", "", s)
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("ph", "f"), ("v", "f")):
+        s = s.replace(src, dst)
+    s = re.sub(r"[^a-z0-9]", "", s)
+    return s
+
+
+@lru_cache(maxsize=1)
+def _street_index() -> tuple[dict[str, int], dict[str, int], list[str]]:
+    data = load_register()
+    if not data:
+        return {}, {}, []
+    exact: dict[str, int] = {}
+    phonetic: dict[str, int] = {}
+    names: list[str] = []
+    for idx, raw in enumerate(data["streets"]):
+        name = (raw or "").strip()
+        if not name:
+            continue
+        names.append(name)
+        c = _compact(name)
+        if c and c not in exact:
+            exact[c] = idx
+        p = _phonetic_key(name)
+        if p and p not in phonetic:
+            phonetic[p] = idx
+    return exact, phonetic, names
+
+
+def suggest_streets(address: str, limit: int = 3) -> list[str]:
+    """Return closest real Vienna street names from the local register."""
+    exact, phonetic, names = _street_index()
+    if not names:
+        return []
+    cleaned = re.sub(r"\s+\d+[a-z]?.*$", "", normalize_address(address)).split(",")[0].strip()
+    if not cleaned:
+        return []
+    matches = difflib.get_close_matches(cleaned, names, n=limit, cutoff=0.6)
+    if matches:
+        return matches
+    pkey = _phonetic_key(cleaned)
+    pkeys = list(phonetic.keys())
+    close_p = difflib.get_close_matches(pkey, pkeys, n=limit, cutoff=0.72)
+    data = load_register()
+    return [data["streets"][phonetic[k]] for k in close_p if data]
+
+
+def _local_street_tree(address: str) -> dict | None:
+    """Instant (<10 ms) exact or fuzzy match against all ~6,000 streets in the local Vienna register."""
+    data = load_register()
+    if not data:
+        return None
+    exact, phonetic, names = _street_index()
+    cleaned = re.sub(r",?\s*\b(wien|vienna|austria|österreich)\b", "", normalize_address(address), flags=re.I)
+    cleaned = re.sub(r"\b1\d{3}\b", "", cleaned)
+    street_only = re.sub(r"\s+\d+[a-z]?.*$", "", cleaned).split(",")[0].strip()
+    if len(street_only) < 3:
+        return None
+
+    street_idx = exact.get(_compact(street_only))
+    if street_idx is None:
+        street_idx = phonetic.get(_phonetic_key(street_only))
+    if street_idx is None:
+        close = difflib.get_close_matches(street_only, names, n=1, cutoff=0.82)
+        if close:
+            street_idx = exact.get(_compact(close[0]))
+    if street_idx is None:
+        pkey = _phonetic_key(street_only)
+        close_p = difflib.get_close_matches(pkey, list(phonetic.keys()), n=1, cutoff=0.84)
+        if close_p:
+            street_idx = phonetic[close_p[0]]
+    if street_idx is None:
+        return None
+
+    for row in data["points"]:
+        if row[4] == street_idx and row[6]:
+            tree = _tree_from_row(data, row)
+            tree["distance_m"] = 0
+            tree["address"] = address
+            return tree
+    return None
+
+
+async def geocode_vienna_ogd(client: httpx.AsyncClient, address: str) -> tuple[float, float, str] | None:
+    """Official City of Vienna address geocoder (~120-350 ms, knows every house number in Vienna)."""
+    cleaned = re.sub(r",?\s*\b(wien|vienna|austria|österreich)\b", "", address, flags=re.I).strip(" ,")
+    if not cleaned:
+        return None
+    try:
+        resp = await client.get(
+            VIENNA_OGD_ADDRESS_URL,
+            params={"Address": cleaned, "crs": "EPSG:4326"},
+            timeout=2.2,
+        )
+        resp.raise_for_status()
+        features = resp.json().get("features") or []
+        if not features:
+            return None
+        feat = features[0]
+        lon, lat = feat["geometry"]["coordinates"]
+        label = str((feat.get("properties") or {}).get("Adresse") or "")
+        if not label:
+            return None
+        # OGDAddressService returns fuzzy hits even for unrelated streets; verify street similarity.
+        wanted_key = _phonetic_key(cleaned)
+        got_key = _phonetic_key(label)
+        if wanted_key and got_key:
+            ratio = difflib.SequenceMatcher(None, wanted_key, got_key).ratio()
+            if ratio < 0.72 and wanted_key not in got_key and got_key not in wanted_key:
+                return None
+        return float(lat), float(lon), label
+    except Exception:
+        return None
+
+
 async def geocode(client: httpx.AsyncClient, address: str) -> tuple[float, float] | None:
     query = address if any(w in address.lower() for w in ("wien", "vienna")) else f"{address}, Wien"
     resp = await client.get(
@@ -337,9 +459,23 @@ async def _lookup(address: str | None, lat: float | None, lon: float | None) -> 
             if not address:
                 raise ValueError("no address and no coordinates")
             searched = normalize_address(address)
+            # 1. Fast official City of Vienna address geocoder (handles exact house numbers in ~0.15 s)
+            ogd = await geocode_vienna_ogd(client, searched)
+            if ogd is not None:
+                lat, lon, resolved_label = ogd
+                tree = _nearby(lat, lon)
+                if tree:
+                    tree["address"] = resolved_label
+                    tree["found"] = True
+                    return tree
+            # 2. Instant local street register match (exact or fuzzy, <10 ms, works offline too)
+            local = _local_street_tree(searched)
+            if local is not None:
+                local["found"] = True
+                return local
+            # 3. Nominatim fallback (great for English landmarks like "Vienna State Opera")
             point = await geocode(client, searched)
             if point is None and re.search(r"\d", searched):
-                await asyncio.sleep(1)  # Nominatim: at most one request per second
                 searched = re.sub(r"\s*\d+\w*", "", searched).strip(" ,")
                 point = await geocode(client, searched)
             if point is None:
@@ -348,26 +484,47 @@ async def _lookup(address: str | None, lat: float | None, lon: float | None) -> 
         tree = _nearby(lat, lon)
         if tree:
             tree["address"] = address or f"{lat:.5f}, {lon:.5f}"
+            tree["found"] = True
             return tree
         for radius in (150, 500):
             tree = await nearest_tree(client, lat, lon, radius)
             if tree:
                 tree["address"] = address or f"{lat:.5f}, {lon:.5f}"
+                tree["found"] = True
                 return tree
         raise LookupError("no tree nearby")
 
 
-async def find_tree(address: str | None = None, lat: float | None = None, lon: float | None = None) -> dict:
-    """Answer verified addresses locally, otherwise use a bounded lookup with an honest fallback."""
+async def find_tree(
+    address: str | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
+    *,
+    allow_demo_fallback: bool = True,
+) -> dict:
+    """Resolve a Vienna address fast via OGD Address Service + local 230k tree register.
+
+    When allow_demo_fallback=False (used by the voice agent), never silently jump to the
+    Argentinierstraße demo tree; return found=False + closest Vienna street suggestions instead.
+    """
     if address and (lat is None or lon is None):
         stage = _stage_tree(address)
         if stage:
+            stage["found"] = True
             return stage
     t0 = time.monotonic()
     try:
         return await asyncio.wait_for(_lookup(address, lat, lon), timeout=TOTAL_TIMEOUT_S)
     except Exception as exc:
-        print(f"find_tree: {type(exc).__name__} after {time.monotonic() - t0:.1f} s -> demo tree")
+        print(f"find_tree: {type(exc).__name__} after {time.monotonic() - t0:.1f} s (fallback={allow_demo_fallback})")
+        if not allow_demo_fallback:
+            return {
+                "found": False,
+                "demo": False,
+                "address": address or "",
+                "suggestions": suggest_streets(address or "", limit=3),
+                "source": SOURCE,
+            }
         fallback = dict(DEMO_TREE)
         fallback["address"] = address or DEMO_TREE["address"]
         return fallback

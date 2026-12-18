@@ -1,8 +1,7 @@
-"""Call a Tree – Percept-1 multilingual voice + vision agent.
+"""Call a Tree – Percept-1 voice + vision agent (fast, fluid, language-locked).
 
-Percept-1 (Mazed) listens, talks (in any language) and sees the user's camera through LiveKit.
-The tree's personality lives in agent/instructions.md and is loaded at start.
-Tools call our own server (backend/main.py), Olostep, and Apify.
+Percept-1 (Mazed) listens, talks and sees the user's camera through LiveKit.
+Tools call our server (backend/main.py), Olostep, and Apify.
 """
 from __future__ import annotations
 
@@ -10,6 +9,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,18 +20,89 @@ from livekit.agents import Agent, AgentServer, AgentSession, JobContext, RunCont
 from livekit.plugins import mazed
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)
 
 SERVER_URL = os.getenv("SERVER_URL", "http://127.0.0.1:8000")
-VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie", fixed per session
+VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie"
 INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
 TOOL_LIMIT_S = 4.8
 WEB_LIMIT_S = 9.0
+
 GREETING = (
-    "Greet the visitor warmly in one very short sentence in their preferred language "
-    "(default English or German if unspecified) and ask for a Vienna street and house number."
+    "Sprich ausschließlich Deutsch. Sag freundlich und kurz: "
+    "Hallo, ich bin ein Straßenbaum in Wien. In welcher Straße stehst du?"
 )
+
+ENGLISH_INSTRUCTIONS = """You voice one real Vienna street tree.
+
+LANGUAGE RULE (highest priority):
+- Speak ONLY English unless the visitor clearly speaks a complete sentence in another language (e.g. German, French, Spanish, Italian, Turkish).
+- NEVER switch languages because of a Vienna street name, Latin tree species, tool result, or background noise. Stay locked in the visitor's language.
+
+CONVERSATION FLOW:
+- Answer naturally and directly in one or two short sentences, then stop and listen.
+- Stop immediately when interrupted. No monologues or repeated introductions.
+- Ignore background noise, traffic, typing, and breathing.
+
+FACTS & TREE LOOKUP:
+- Use only the real register record (species, street, district, planted year, height, crown, trunk_cm). Translate species into English naturally. Say "planted in <year>", never invent exact age, health, or thirst.
+- Call find_tree when the visitor names a Vienna street or landmark.
+- If find_tree returns found=false: NEVER switch to another tree (never jump to Argentinierstraße). Honestly say you didn't find that address, optionally mention the closest suggestions returned, and ask once to repeat the street and number.
+- Camera: describe only a leaf, bark, or branch you clearly see. Never describe people or faces.
+
+TOOLS:
+- find_tree: once per named Vienna address or requested tree switch.
+- lookup: only for care tips or public facts not in the register. Summarize briefly in the visitor's language.
+- city_page: only when asked what the City of Vienna published about this street.
+- adopt: only after repeating first name, optional company, and €1–€50 sponsorship amount (Avalanche Fuji testnet) and receiving an explicit yes.
+
+Never say tool names, internal IDs, or URLs out loud. Never promise city repairs or climate neutrality.
+"""
+
+AUTO_INSTRUCTIONS = """You voice one real Vienna street tree and can speak any language (German, English, French, Spanish, Italian, Turkish, Croatian, Serbian, etc.).
+
+STICKY LANGUAGE RULE (highest priority):
+- Immediately mirror the language the visitor speaks, and STAY LOCKED in that exact language.
+- NEVER switch back to English because of a tool output, JSON field, Latin species name, Vienna street name, or background noise.
+- Only switch language if the visitor clearly speaks a full sentence in a different language.
+
+CONVERSATION FLOW:
+- Answer warmly and directly in one or two short sentences, then listen. Stop immediately when interrupted.
+- Ignore background noise, traffic, typing, and breathing.
+
+FACTS & TREE LOOKUP:
+- Use only the real register record (species, street, district, planted year, height, crown, trunk_cm). Say "planted in <year>", never invent health, thirst, or memories.
+- Call find_tree when the visitor names a Vienna address or landmark.
+- If find_tree returns found=false: NEVER jump to Argentinierstraße or any fallback tree. Honestly ask them to repeat the street and mention any close suggestions returned.
+- Camera: describe only a visible leaf, bark, or branch. Never describe people or faces.
+
+TOOLS:
+- find_tree: once per named Vienna location or requested change.
+- lookup: only for botanical care tips or public facts not in the register. Summarize briefly in the visitor's current language.
+- city_page: only when asked what the City of Vienna published about this street.
+- adopt: only after repeating first name, optional company, and €1–€50 amount (Avalanche Fuji testnet) and getting an explicit yes.
+
+Never say tool names, internal IDs, or URLs out loud.
+"""
+
+LANG_NAMES = {
+    "de": "Deutsch",
+    "en": "English",
+    "fr": "Français",
+    "es": "Español",
+    "it": "Italiano",
+    "tr": "Türkçe",
+}
+
+_HTTP_CLIENT: httpx.AsyncClient | None = None
+
+
+def _client() -> httpx.AsyncClient:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
+        _HTTP_CLIENT = httpx.AsyncClient(timeout=TOOL_LIMIT_S)
+    return _HTTP_CLIENT
 
 
 def load_instructions() -> str:
@@ -45,91 +116,114 @@ def load_keyterms() -> list[str]:
     return [t.strip() for t in lines if t.strip() and not t.startswith("#")]
 
 
+def _german_species(raw: str | None) -> str:
+    m = re.search(r"\(([^)]+)\)", raw or "")
+    return m.group(1).strip() if m else (raw or "Straßenbaum")
+
+
+def _format_tree_for_agent(tree: dict, lang: str) -> dict:
+    """Keep tool output compact and language-matched so Percept-1 never drifts to English."""
+    if not tree.get("found", True) or not tree.get("tree_id"):
+        suggestions = tree.get("suggestions") or []
+        if lang == "de":
+            return {
+                "gefunden": False,
+                "found": False,
+                "vorschlaege": suggestions,
+                "hinweis": (
+                    "Adresse nicht im Wiener Baumkataster gefunden. Bleib bei Deutsch, "
+                    "spring NICHT zu einem anderen Baum und frag kurz nach Straße und Hausnummer."
+                ),
+            }
+        return {
+            "found": False,
+            "suggestions": suggestions,
+            "note": "Address not found in Vienna. Stay in the visitor's language, do NOT switch to a demo tree, and ask to repeat the street.",
+        }
+    if lang == "de":
+        return {
+            "gefunden": True,
+            "found": True,
+            "tree_id": tree.get("tree_id"),
+            "art_deutsch": _german_species(tree.get("species")),
+            "art_botanisch": tree.get("species"),
+            "strasse": tree.get("street"),
+            "bezirk": tree.get("district"),
+            "pflanzjahr": tree.get("planted"),
+            "hoehe": tree.get("height"),
+            "krone": tree.get("crown"),
+            "stammumfang_cm": tree.get("trunk_cm"),
+            "entfernung_m": tree.get("distance_m"),
+            "sprache": "Antworte ausschließlich auf Deutsch.",
+        }
+    return {
+        "found": True,
+        "tree_id": tree.get("tree_id"),
+        "species": tree.get("species"),
+        "street": tree.get("street"),
+        "district": tree.get("district"),
+        "planted": tree.get("planted"),
+        "height": tree.get("height"),
+        "crown": tree.get("crown"),
+        "trunk_cm": tree.get("trunk_cm"),
+        "distance_m": tree.get("distance_m"),
+    }
+
+
 @dataclass
 class CallState:
     tree_id: int | None = None
-    pothole_id: int | None = None
+    lang: str = "de"
 
 
 @function_tool
 async def find_tree(ctx: RunContext[CallState], address: str) -> dict:
-    """Find the real street tree closest to an address in Vienna and return its data
-    (species, year planted, height, trunk, street, district). Use for an initial location or
-    an explicit change of tree. Never recheck a selected tree.
+    """Find the closest real Vienna street tree for a spoken address or landmark.
+    Never jumps to a demo tree if not found.
 
     Args:
-        address: Where the visitor is. Pass street and house number in German spelling as used
-            in Vienna, e.g. "Argentinierstraße 20". If only a street is named, pass the street.
-            If they name a landmark, pass it as said, e.g. "Vienna State Opera".
+        address: Vienna street and house number or landmark, e.g. "Volkergasse 2" or "Argentinierstraße 20".
     """
     t0 = time.monotonic()
+    lang = ctx.userdata.lang
     try:
-        ctx.userdata.tree_id = None
-        tree = await asyncio.wait_for(_post("/api/find_tree", {"address": address}), TOOL_LIMIT_S)
-        ctx.userdata.tree_id = tree.get("tree_id")
-        print(f"tool find_tree: {time.monotonic() - t0:.1f} s, tree {tree.get('tree_id')}, demo={tree.get('demo')}", flush=True)
-        return tree
+        tree = await asyncio.wait_for(
+            _post("/api/find_tree", {"address": address, "strict": True}),
+            TOOL_LIMIT_S,
+        )
+        if tree.get("found", True) and tree.get("tree_id"):
+            ctx.userdata.tree_id = int(tree["tree_id"])
+            print(
+                f"tool find_tree: {time.monotonic() - t0:.2f} s, tree {tree.get('tree_id')} ({tree.get('street')})",
+                flush=True,
+            )
+        else:
+            print(
+                f"tool find_tree: {time.monotonic() - t0:.2f} s, NOT FOUND for {address!r}, suggestions={tree.get('suggestions')}",
+                flush=True,
+            )
+        return _format_tree_for_agent(tree, lang)
     except Exception as exc:
-        print(f"tool find_tree: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
-        raise ToolError(f"Tree lookup failed ({type(exc).__name__}). Ask the visitor to repeat the street.") from exc
+        print(f"tool find_tree: failed after {time.monotonic() - t0:.2f} s ({type(exc).__name__})", flush=True)
+        if lang == "de":
+            raise ToolError("Baumsuche kurz fehlgeschlagen. Bleib bei Deutsch und bitte kurz um Wiederholung der Straße.") from exc
+        raise ToolError("Tree lookup failed briefly. Ask the visitor to repeat the street.") from exc
 
 
 @function_tool
-async def find_pothole(ctx: RunContext[CallState], address: str) -> dict:
-    """Find the nearest rough street or mapped pothole in Vienna from OpenStreetMap.
-    Call this when the visitor asks about a pothole, a rough road, or donating to fix the street.
+async def lookup(ctx: RunContext[CallState], question: str) -> dict:
+    """Look up one public botanical or Vienna fact via Olostep when not in the tree record.
 
     Args:
-        address: Where the visitor is, street and house number, e.g. "Argentinierstraße 20".
-    """
-    try:
-        ctx.userdata.pothole_id = None
-        hole = await asyncio.wait_for(_post("/api/find_pothole", {"address": address}), TOOL_LIMIT_S)
-        ctx.userdata.pothole_id = hole.get("pothole_id")
-        print(f"tool find_pothole: id {hole.get('pothole_id')}, demo={hole.get('demo')}", flush=True)
-        return hole
-    except Exception as exc:
-        print(f"tool find_pothole: failed ({type(exc).__name__})", flush=True)
-        raise ToolError("Pothole lookup failed. Ask for the street again.") from exc
-
-
-@function_tool
-async def fix_pothole(ctx: RunContext[CallState], pothole_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
-    """Record a play-money donation to repair one rough street. Only after the visitor confirms
-    name and an amount from 1 to 50 euros.
-
-    Args:
-        pothole_id: The pothole_id from find_pothole.
-        amount: Euros of play money, 1 to 50.
-        sponsor: First name.
-        company: Optional company name.
-    """
-    if pothole_id != ctx.userdata.pothole_id:
-        raise ToolError("This is not the current selection. Confirm the location before continuing.")
-    payload = {"pothole_id": pothole_id, "amount": amount, "sponsor": sponsor, "company": company}
-    try:
-        result = await asyncio.wait_for(_post("/api/fix_pothole", payload), TOOL_LIMIT_S)
-        print(f"tool fix_pothole {pothole_id}: ok={result.get('ok')}", flush=True)
-        return result
-    except Exception as exc:
-        print(f"tool fix_pothole {pothole_id}: failed ({type(exc).__name__})", flush=True)
-        raise ToolError("The donation could not be recorded.") from exc
-
-
-@function_tool
-async def lookup(question: str) -> dict:
-    """Look up one public fact on the live web with Olostep. Use only when the tree register
-    and the map do not contain the answer, such as how to care for this species or a public
-    fact about the street. Do not use it to identify the tree or to adopt it.
-
-    Args:
-        question: One short question. Include the species or street when that matters.
+        question: One short question including species or street.
     """
     key = os.getenv("OLOSTEP_API_KEY", "").strip()
     if not key or not question.strip():
         return {"found": False, "answer": "", "source": ""}
+    lang = ctx.userdata.lang
+    lang_label = LANG_NAMES.get(lang, "the visitor's language")
     payload = {
-        "task": question.strip()[:500],
+        "task": f"Answer concisely in {lang_label} (max 2 short sentences): {question.strip()[:450]}",
         "json_format": {"answer": "", "source": ""},
     }
     t0 = time.monotonic()
@@ -162,12 +256,10 @@ async def lookup(question: str) -> dict:
 
 @function_tool
 async def city_page(street: str) -> dict:
-    """Read one public page from the City of Vienna website about this street, via Apify.
-    Use only when the visitor asks what the city has published about the street: works,
-    plans, or a city page. Do not use it to identify the tree, to adopt it, or for care tips.
+    """Read one public City of Vienna (wien.gv.at) page about this street via Apify.
 
     Args:
-        street: The street name, for example "Argentinierstraße".
+        street: Vienna street name, e.g. "Argentinierstraße".
     """
     key = os.getenv("APIFY_TOKEN", "").strip()
     if not key or not street.strip():
@@ -181,7 +273,7 @@ async def city_page(street: str) -> dict:
                     "query": f"site:wien.gv.at {street.strip()} Wien",
                     "maxResults": 1,
                     "scrapingTool": "raw-http",
-                    "requestTimeoutSecs": 3,
+                    "requestTimeoutSecs": 7,
                 },
                 headers={"Authorization": f"Bearer {key}"},
             )
@@ -189,7 +281,6 @@ async def city_page(street: str) -> dict:
             data = resp.json()
         items = data if isinstance(data, list) else []
         if not items:
-            print(f"tool city_page: {time.monotonic() - t0:.1f} s, found=False", flush=True)
             return {"found": False, "title": "", "text": "", "source": ""}
         item = items[0] if isinstance(items[0], dict) else {}
         meta = item.get("metadata") or {}
@@ -198,7 +289,6 @@ async def city_page(street: str) -> dict:
         source = str(meta.get("url") or search.get("url") or "").strip()
         text = str(item.get("markdown") or search.get("description") or "").strip()
         found = bool(title or text)
-        print(f"tool city_page: {time.monotonic() - t0:.1f} s, found={found}", flush=True)
         if not found:
             return {"found": False, "title": "", "text": "", "source": ""}
         return {"found": True, "title": title[:160], "text": text[:500], "source": source[:200]}
@@ -209,43 +299,40 @@ async def city_page(street: str) -> dict:
 
 @function_tool
 async def adopt(ctx: RunContext[CallState], tree_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
-    """Adopt the current tree: records a sponsorship on the Avalanche Fuji testnet (play money)
-    and creates a certificate on the web page. Only call once after repeating the details
-    and receiving explicit confirmation from the visitor.
+    """Record a sponsorship for the current tree on Avalanche Fuji testnet after explicit yes.
 
     Args:
-        tree_id: The selected tree_id or the latest tree_id from find_tree.
-        amount: Amount in euros (play money), between 1 and 50.
+        tree_id: The active tree_id.
+        amount: Amount in euros, between 1 and 50.
         sponsor: First name of the visitor.
-        company: Optional. Company name, only if the visitor adopts on behalf of a company.
+        company: Optional company name.
     """
+    lang = ctx.userdata.lang
     if tree_id != ctx.userdata.tree_id:
-        raise ToolError("This is not the current selection. Confirm the location before continuing.")
+        msg = "Das ist nicht der aktuelle Baum. Bitte erst den Baum bestätigen." if lang == "de" else "This is not the current tree. Confirm the location first."
+        raise ToolError(msg)
     payload = {"tree_id": tree_id, "amount": amount, "sponsor": sponsor, "company": company}
     t0 = time.monotonic()
     try:
         result = await asyncio.wait_for(_post("/api/adopt", payload), TOOL_LIMIT_S)
-        print(f"tool adopt tree {tree_id}: {time.monotonic() - t0:.1f} s, ok={result.get('ok')}, pending={result.get('pending', False)}", flush=True)
+        print(f"tool adopt tree {tree_id}: {time.monotonic() - t0:.2f} s, ok={result.get('ok')}", flush=True)
         return result
     except Exception as exc:
-        print(f"tool adopt tree {tree_id}: failed after {time.monotonic() - t0:.1f} s ({type(exc).__name__})", flush=True)
-        raise ToolError("Could not confirm the adoption. Check the certificates before trying again.") from exc
+        print(f"tool adopt tree {tree_id}: failed after {time.monotonic() - t0:.2f} s ({type(exc).__name__})", flush=True)
+        msg = "Patenschaft konnte gerade nicht gespeichert werden." if lang == "de" else "Could not confirm the sponsorship right now."
+        raise ToolError(msg) from exc
 
 
 async def _post(path: str, payload: dict) -> dict:
-    # TOOL_KEY: only needed when the agent runs in LiveKit Cloud and reaches the laptop via the tunnel
     headers = {"x-tool-key": os.environ["TOOL_KEY"]} if os.getenv("TOOL_KEY") else {}
-    async with httpx.AsyncClient(timeout=TOOL_LIMIT_S) as client:
-        resp = await client.post(f"{SERVER_URL}{path}", json=payload, headers=headers)
-        resp.raise_for_status()
-        return resp.json()
+    resp = await _client().post(f"{SERVER_URL}{path}", json=payload, headers=headers)
+    resp.raise_for_status()
+    return resp.json()
 
 
 server = AgentServer()
 
 
-# agent_name empty = the agent joins every new room of our LiveKit project automatically
-# (web/talk.html creates a fresh room per visit via /api/token).
 def _visitor_still_here(ctx: JobContext) -> bool:
     return any(
         not p.identity.startswith("percept-1-")
@@ -253,17 +340,45 @@ def _visitor_still_here(ctx: JobContext) -> bool:
     )
 
 
+def _resolve_lang(raw: str | None) -> str:
+    code = (raw or "").strip().lower().split("-")[0]
+    if code == "auto":
+        return "auto"
+    if code in LANG_NAMES:
+        return code
+    return "de"
+
+
+def _instructions_for_lang(lang: str) -> str:
+    if lang == "de":
+        return load_instructions()
+    if lang == "en":
+        return ENGLISH_INSTRUCTIONS
+    if lang == "auto":
+        return AUTO_INSTRUCTIONS
+    name = LANG_NAMES.get(lang, lang)
+    return AUTO_INSTRUCTIONS + f"\nSTART AND STAY STRICTLY IN {name} unless the visitor clearly speaks a full sentence in another language."
+
+
 async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str]:
-    """Resolve the visitor's signed selection and preferred language for this room."""
-    instructions = load_instructions()
+    """Resolve the visitor's selected tree and locked starting language."""
     visitor = next((p for p in ctx.room.remote_participants.values()
                     if p.identity.startswith("visitor-")), None)
     selected = visitor.attributes.get("tree_id") if visitor else None
-    lang = (visitor.attributes.get("lang") or "").strip() if visitor else ""
-    lang_hint = f"Preferred starting language: {lang}. Still switch automatically if the visitor speaks another language." if lang and lang != "auto" else "Start in English or German and mirror whatever language the visitor speaks."
-    instructions += "\n" + lang_hint
+    lang = _resolve_lang(visitor.attributes.get("lang") if visitor else None)
+    state.lang = lang
+    instructions = _instructions_for_lang(lang)
+
     if not selected:
-        return instructions, GREETING + f" ({lang_hint})"
+        if lang == "de":
+            return instructions, GREETING
+        if lang == "en":
+            return instructions, "Speak ONLY English. Greet the visitor in one short warm sentence as a Vienna street tree and ask which street and house number they are at."
+        if lang == "auto":
+            return instructions, "Greet the visitor very briefly (e.g. 'Hallo! Which street in Vienna are you on?') and immediately lock into whatever language they reply in."
+        name = LANG_NAMES.get(lang, lang)
+        return instructions, f"Speak ONLY {name}. Greet the visitor in one short warm sentence as a Vienna street tree and ask which street and house number they are at."
+
     try:
         if not (selected.isascii() and selected.isdigit() and len(selected) <= 10 and int(selected) > 0):
             raise ValueError("Invalid selection")
@@ -272,15 +387,27 @@ async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str
             raise ValueError("Wrong tree")
     except Exception as exc:
         print(f"Selected tree unavailable ({type(exc).__name__})", flush=True)
+        if lang == "de":
+            return instructions, (
+                "Sprich ausschließlich Deutsch. Sag kurz, dass der gewählte Baum gerade nicht geladen werden konnte, "
+                "und frag nach einer Straße und Hausnummer in Wien."
+            )
         return instructions, (
-            f"{lang_hint} Say briefly that the chosen tree could not be loaded right now, and ask for a street in Vienna."
+            "Say briefly that the chosen tree could not be loaded right now, and ask for a street and house number in Vienna."
         )
-    state.tree_id = tree["tree_id"]
-    facts = {key: tree[key] for key in ("tree_id", "species", "street", "district", "planted",
-                                       "height", "crown", "trunk_cm") if tree.get(key) is not None}
+
+    state.tree_id = int(tree["tree_id"])
+    facts = _format_tree_for_agent(tree, lang)
+    if lang == "de":
+        instructions += "\nAusgewählter Baum für dieses Gespräch (echte Katasterdaten): " + json.dumps(facts, ensure_ascii=False)
+        return instructions, (
+            "Sprich ausschließlich Deutsch. Stelle dich in einem kurzen, natürlichen Satz als dieser Baum vor "
+            "(deutsche Art, Straße und Pflanzjahr, falls bekannt). Frag nicht nach dem Ort."
+        )
     instructions += "\nSelected tree for this call (register data): " + json.dumps(facts, ensure_ascii=False)
+    name = LANG_NAMES.get(lang, "the visitor's language")
     return instructions, (
-        f"{lang_hint} Introduce yourself in one short, natural sentence as this tree "
+        f"Speak ONLY {name}. Introduce yourself in one short, natural sentence as this tree "
         "(species, street, and planting year if known). Do not ask for a location."
     )
 
@@ -296,13 +423,13 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         userdata=state,
         llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=load_keyterms() or None),
-        # Tuned for snappy, responsive multilingual conversation.
-        min_endpointing_delay=0.2,
-        max_endpointing_delay=0.55,
+        # Balanced for snappy, fluent turn-taking without false cutoffs.
+        min_endpointing_delay=0.25,
+        max_endpointing_delay=0.65,
         min_interruption_duration=0.45,
         min_interruption_words=1,
         resume_false_interruption=True,
-        false_interruption_timeout=0.35,
+        false_interruption_timeout=0.4,
         user_away_timeout=15.0,
     )
     released = False

@@ -62,8 +62,23 @@ class Calls(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(nearby["distance_m"], 0)
 
     async def test_unknown_address_and_missing_register(self):
-        with patch.object(trees, "geocode", side_effect=httpx.ConnectTimeout("offline")):
-            self.assertTrue((await trees.find_tree("Argentinierstraße 22"))["demo"])
+        # Known Vienna street resolves locally even when network geocoders are offline (e.g. Volkergasse 2)
+        with patch.object(trees, "geocode_vienna_ogd", return_value=None), patch.object(
+            trees, "geocode", side_effect=httpx.ConnectTimeout("offline")
+        ):
+            volker = await trees.find_tree("Volkergasse 2", allow_demo_fallback=False)
+            self.assertTrue(volker["found"])
+            self.assertFalse(volker["demo"])
+            self.assertEqual(volker["street"], "Volkergasse")
+
+            # Non-existent street with strict mode NEVER jumps to Argentinierstraße 20 demo tree
+            missing = await trees.find_tree("Fantasieweg 9999", allow_demo_fallback=False)
+            self.assertFalse(missing["found"])
+            self.assertFalse(missing["demo"])
+            self.assertNotIn("tree_id", missing)
+
+            # Non-strict mode still falls back cleanly for unknown address
+            self.assertTrue((await trees.find_tree("Fantasieweg 9999"))["demo"])
         with patch.object(trees, "load_register", return_value=None):
             response = await self.client.post("/api/find_tree", json={"tree_id": 303658})
             self.assertEqual(response.status_code, 404)
@@ -145,16 +160,20 @@ class Calls(unittest.IsolatedAsyncioTestCase):
         async def stall(*args, **kwargs):
             await asyncio.sleep(10)
 
-        self.assertEqual(agent.WEB_LIMIT_S, 3)
-        with patch.dict(os.environ, OLOSTEP_API_KEY=secrets.token_hex(), APIFY_TOKEN=secrets.token_hex()), \
-                patch.object(httpx.AsyncClient, "post", stall), patch.object(httpx.AsyncClient, "get", stall):
-            replies = await asyncio.wait_for(asyncio.gather(agent.lookup("Tree care"), agent.city_page("Ring")), 4)
+        self.assertGreaterEqual(agent.WEB_LIMIT_S, 3)
+        ctx = SimpleNamespace(userdata=agent.CallState(lang="de"))
+        with patch.object(agent, "WEB_LIMIT_S", 0.3), patch.dict(
+            os.environ, OLOSTEP_API_KEY=secrets.token_hex(), APIFY_TOKEN=secrets.token_hex()
+        ), patch.object(httpx.AsyncClient, "post", stall), patch.object(httpx.AsyncClient, "get", stall):
+            replies = await asyncio.wait_for(asyncio.gather(agent.lookup(ctx, "Tree care"), agent.city_page("Ring")), 2)
         self.assertTrue(all(not reply["found"] for reply in replies))
 
     def test_tool_contract_and_voice(self):
-        tools = [agent.find_tree, agent.adopt, agent.find_pothole, agent.fix_pothole, agent.lookup, agent.city_page]
+        tools = [agent.find_tree, agent.adopt, agent.lookup, agent.city_page]
         schemas = {s["name"]: list(s["parameters"]["properties"]) for s in tool_schemas(tools)}
         self.assertEqual(schemas["find_tree"], ["address"])
         self.assertEqual(schemas["adopt"], ["tree_id", "amount", "sponsor", "company"])
-        self.assertIn("Every word you speak is German", agent.load_instructions())
-        self.assertIn("Sprich nur Deutsch", agent.GREETING)
+        self.assertIn("ausschließlich Deutsch", agent.load_instructions())
+        self.assertIn("Deutsch", agent.GREETING)
+        self.assertIn("Speak ONLY English", agent._instructions_for_lang("en"))
+        self.assertIn("STICKY LANGUAGE RULE", agent._instructions_for_lang("auto"))

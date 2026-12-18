@@ -111,6 +111,7 @@ class FindTreeIn(BaseModel):
     address: str | None = None
     lat: float | None = None
     lon: float | None = None
+    strict: bool = False
 
 
 class AdoptIn(BaseModel):
@@ -138,9 +139,11 @@ async def find_tree(body: FindTreeIn, request: Request) -> dict:
     if body.tree_id is not None:
         tree = _selected_tree(body.tree_id)
     else:
-        tree = await trees.find_tree(body.address, body.lat, body.lon)
-    STATE["current_tree"] = tree
+        tree = await trees.find_tree(
+            body.address, body.lat, body.lon, allow_demo_fallback=not body.strict
+        )
     if tree.get("tree_id"):
+        STATE["current_tree"] = tree
         TREES_SEEN[tree["tree_id"]] = tree
     return tree
 
