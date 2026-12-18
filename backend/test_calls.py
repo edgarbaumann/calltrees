@@ -168,11 +168,18 @@ class Calls(unittest.IsolatedAsyncioTestCase):
             replies = await asyncio.wait_for(asyncio.gather(agent.lookup(ctx, "Tree care"), agent.city_page("Ring")), 2)
         self.assertTrue(all(not reply["found"] for reply in replies))
 
-    def test_tool_contract_and_voice(self):
-        tools = [agent.find_tree, agent.adopt, agent.lookup, agent.city_page]
+    async def test_tool_contract_and_voice(self):
+        from livekit.plugins.mazed._tools import run_tool
+        state = agent.CallState(lang="de")
+        tools = agent.make_standalone_tools(state)
         schemas = {s["name"]: list(s["parameters"]["properties"]) for s in tool_schemas(tools)}
         self.assertEqual(schemas["find_tree"], ["address"])
         self.assertEqual(schemas["adopt"], ["tree_id", "amount", "sponsor", "company"])
+        with patch.object(agent, "_post", self.local_post):
+            res = await run_tool(tools, {"name": "find_tree", "arguments": json.dumps({"address": "Volkergasse 2"})})
+            self.assertFalse(res["error"])
+            self.assertIn("Volkergasse", res["output"])
+            self.assertIsNotNone(state.tree_id)
         self.assertIn("ausschließlich Deutsch", agent.load_instructions())
         self.assertIn("Deutsch", agent.GREETING)
         self.assertIn("Speak ONLY English", agent._instructions_for_lang("en"))

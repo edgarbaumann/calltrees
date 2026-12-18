@@ -377,8 +377,8 @@ function buildRingCertificate(a, currentTree, { tag = "li", big = false } = {}) 
   if (info.planted) meta.title = "Planted " + info.planted + " (" + info.age + " years)";
   core.append(meta, el("strong", String(a.sponsor || "Visitor"), "ring-sponsor"));
   if (a.company) core.append(el("span", String(a.company), "ring-company"));
-  core.append(el("div", "€" + a.amount + " · play money", "ring-amount"));
-  core.append(el("div", isRoad ? "Rough road" : species(a.species).common, "ring-tree"));
+  core.append(el("div", "€" + a.amount + " · Avalanche Fuji", "ring-amount"));
+  core.append(el("div", species(a.species).common, "ring-tree"));
   const place = [a.street, a.time].filter(Boolean).join(" · ");
   if (place) core.append(el("div", place, "ring-place"));
   const chainBox = el("div", null, "ring-chain");
@@ -439,117 +439,36 @@ function renderLeaderboard(target, rows) {
 
 function renderCertificates(list, currentTree = state.current_tree) {
   requestMissingAdoptionAges(list);
-  $("count").hidden = !list.length;
-  $("count").textContent = list.length;
-  const certs = stage ? $("stage-cert") : $("certs");
-  certs.replaceChildren();
-  certs.hidden = false;
-  if (!list.length) {
-    const empty = el(stage ? "div" : "li", null, "empty");
-    empty.append(el("strong", "No adoptions yet"), el("p", "During your call, say “I’d like to adopt you.”"));
-    if (!stage) {
-      const talk = el("a", $("talk").textContent, "text-link");
-      talk.dataset.callLabel = "";
-      talk.setAttribute("href", $("talk").getAttribute("href"));
-      empty.append(talk);
-    }
-    certs.append(empty);
-  }
-  const companies = new Map();
-  for (const a of list) {
-    if (a.company && a.kind !== "pothole") {
-      if (!companies.has(a.company)) companies.set(a.company, []);
-      companies.get(a.company).push(a);
-    }
-  }
-  const entries = stage ? list.slice(-1) : list.slice().reverse();
-  for (const a of entries) {
-    certs.append(buildRingCertificate(a, currentTree, { tag: stage ? "div" : "li", big: stage }));
-  }
-  const impact = $("impact-root");
-  impact.hidden = !companies.size;
-  impact.replaceChildren(el("h3", "Company impact proof"));
-  for (const [company, records] of companies) {
-    const count = new Set(records.map(a => a.tree_id)).size;
-    const sum = records.reduce((total, a) => total + Number(a.amount), 0);
-    impact.append(el("strong", company + " · €" + +sum.toFixed(2) + " in play money"),
-      el("p", "Funds the care of " + count + " Vienna street tree" + (count === 1 ? "" : "s") + " in this simulation."));
-    for (const a of records) {
-      const row = el("div", species(a.species).common + " · " + a.street + " ");
-      row.append(proof(a));
-      impact.append(row);
-    }
-  }
-  impact.append(el("p", "The blockchain records the payment, tree number and time. The tree’s condition is unknown.", "hint"));
-
-  const lbRows = stage ? [] : buildLeaderboard(list);
-  if (!stage) {
-    renderLeaderboard($("inline-leaderboard"), lbRows);
-    renderLeaderboard($("dialog-leaderboard"), lbRows);
-  }
-  if ($("dialog-leaderboard-wrap")) $("dialog-leaderboard-wrap").hidden = stage;
-
-  const inlineCerts = $("inline-certs");
-  const summary = $("inline-certs-summary");
   const statCerts = $("stat-certs");
   const statCertsSub = $("stat-certs-sub");
   if (statCerts) {
-    const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
-    statCerts.textContent = list.length ? list.length + " · €" + +total.toFixed(2) : "0";
-    if (statCertsSub) statCertsSub.textContent = list.length ? "Avalanche Fuji · Play money" : "Adopt a tree during a call";
-  }
-  if (inlineCerts) {
-    inlineCerts.replaceChildren();
-    if (summary) {
-      if (list.length) {
-        const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
-        summary.textContent = list.length + (list.length === 1 ? " certificate · €" : " certificates · €") + +total.toFixed(2);
-        summary.hidden = false;
-      } else {
-        summary.hidden = true;
-      }
-    }
-    if (!list.length) {
-      const empty = el("li", null, "empty-compact");
-      empty.append(el("strong", "No adoptions yet"), el("span", "Say “I’d like to adopt you” during a call to mint a public Fuji proof."));
-      inlineCerts.append(empty);
+    if (currentUser) {
+      const total = accountCertificates.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+      statCerts.textContent = accountCertificates.length ? accountCertificates.length + " · €" + +total.toFixed(2) : "0";
+      if (statCertsSub) statCertsSub.textContent = accountCertificates.length ? "My Avalanche Fuji proofs ↗" : "Sponsor a tree · Open account ↗";
     } else {
-      for (const a of list.slice(-3).reverse()) {
-        inlineCerts.append(buildRingCertificate(a, currentTree, { tag: "li", big: false }));
-      }
+      statCerts.textContent = "Sign in";
+      if (statCertsSub) statCertsSub.textContent = "My certificates · Open account ↗";
     }
+  }
+  if (!stage) return;
+  const certs = $("stage-cert");
+  if (!certs) return;
+  certs.replaceChildren();
+  certs.hidden = false;
+  if (!list.length) {
+    const empty = el("div", null, "empty");
+    empty.append(el("strong", "No adoptions yet"), el("p", "Sponsor any Vienna tree to mint an Avalanche Fuji proof."));
+    certs.append(empty);
+    return;
+  }
+  for (const a of list.slice(-1)) {
+    certs.append(buildRingCertificate(a, currentTree, { tag: "div", big: true }));
   }
 }
 
-function renderLog(t, list) {
-  const log = $("agent");
-  const inlineLog = $("inline-agent");
-  if (log) log.replaceChildren();
-  if (inlineLog) inlineLog.replaceChildren();
-  const items = [];
-  function step(label, text, adoption) {
-    items.push({ label, text, adoption });
-    if (log) {
-      const li = el("li");
-      li.append(el("strong", label), document.createTextNode(text));
-      if (adoption) li.append(" ", proof(adoption));
-      log.append(li);
-    }
-  }
-  if (t?.address) step("Heard address", t.address);
-  if (t) step("Vienna tree register", t.demo ? "Using a demo tree." : [species(t.species).common, t.street].filter(Boolean).join(" · "));
-  for (const a of (list || []).slice(-3).reverse()) step("Certificate #" + a.certificate_id, "Sponsored by " + (a.sponsor || "Visitor") + ".", a);
-  if (!items.length) step("Waiting for a call", "Lookups and adoptions will appear here.");
-  if (inlineLog) {
-    for (const s of items.slice(0, 4)) {
-      const li = el("li");
-      li.append(el("strong", s.label));
-      const body = el("span", s.text);
-      if (s.adoption) body.append(" ", proof(s.adoption));
-      li.append(body);
-      inlineLog.append(li);
-    }
-  }
+function renderLog() {
+  // Agent log is intentionally hidden from the customer-facing site.
 }
 
 // The profile and certificates work independently of the map CDN and tile service.
@@ -1703,20 +1622,9 @@ function renderAccountCertificates() {
     empty.append(btn);
     certs.append(empty);
   } else {
+    requestMissingAdoptionAges(accountCertificates);
     for (const a of accountCertificates) {
-      const item = el("li", null, "certificate");
-      const details = el("div");
-      const sponsor = (a.sponsor || currentUser.name) + (a.company ? " · " + a.company : "");
-      const type = species(a.species).common;
-      details.append(
-        el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
-        el("strong", type + (a.street ? " · " + a.street : "")),
-        el("span", sponsor)
-      );
-      const amount = el("div");
-      amount.append(el("strong", "€" + a.amount), proof(a));
-      item.append(details, amount);
-      certs.append(item);
+      certs.append(buildRingCertificate(a, state.current_tree, { tag: "li", big: false }));
     }
   }
 

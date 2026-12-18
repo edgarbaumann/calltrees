@@ -26,10 +26,8 @@
       <div class="header-left">
         <a class="brand" href="live.html"><img src="assets/tree.svg" alt="" width="34" height="34"><span>Call a Tree</span></a>
         <nav id="navigation" aria-label="Main">
-          <a href="#explore" aria-current="page">Map</a>
-          <button type="button" data-open="certificates">Certificates<span id="count" hidden></span></button>
-          <button type="button" data-open="log">Agent log</button>
-          <a href="#companies">For companies</a>
+          <button type="button" data-tab="trees" aria-current="page">Explore</button>
+          <button type="button" data-tab="companies">For companies</button>
         </nav>
       </div>
       <span class="stage-status" hidden></span>
@@ -49,6 +47,7 @@
     </div>
   </header>
   <main>
+    <div class="tab-view" data-panel="trees">
     <section class="herbar-hero">
       <div class="wrap herbar-grid">
         <div class="herbar-copy">
@@ -87,9 +86,9 @@
           <strong>~400,000 L</strong>
           <span>Watered daily · 4 yrs hand care</span>
         </div>
-        <button type="button" class="atlas-item atlas-btn" data-open="certificates">
+        <button type="button" class="atlas-item atlas-btn" id="stat-certs-btn">
           <strong id="stat-certs">0</strong>
-          <span id="stat-certs-sub">Avalanche Fuji proofs ↗</span>
+          <span id="stat-certs-sub">My certificates · Open account ↗</span>
         </button>
       </div>
     </section>
@@ -206,51 +205,9 @@
       <div id="stage-cert" hidden></div>
     </div>
     </section>
+    </div>
 
-    <section class="wrap eth-proof-grid" aria-label="Live certificates and agent activity">
-      <article class="proof-card certs-card" aria-labelledby="inline-certs-title">
-        <div class="card-head">
-          <div>
-            <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>On-chain proofs</div>
-            <h2 id="inline-certs-title">Latest tree-ring certificates</h2>
-          </div>
-          <div class="card-meta">
-            <span class="pill" id="inline-certs-summary" hidden></span>
-            <button type="button" class="text-link" data-open="certificates">View all</button>
-          </div>
-        </div>
-        <ul id="inline-certs" class="ring-cert-list"></ul>
-        <p class="card-foot">Avalanche Fuji testnet · Play money only</p>
-      </article>
-      <div class="eth-proof-side">
-        <article class="proof-card activity-card" aria-labelledby="inline-log-title">
-          <div class="card-head">
-            <div>
-              <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Autonomous agent</div>
-              <h2 id="inline-log-title">Recent activity</h2>
-            </div>
-            <div class="card-meta">
-              <button type="button" class="text-link" data-open="log">Full log</button>
-            </div>
-          </div>
-          <ol id="inline-agent" class="compact-log"></ol>
-          <div class="card-foot card-foot-row">
-            <span>230,330 Vienna trees indexed</span>
-          </div>
-        </article>
-        <article class="proof-card leaderboard-card" id="inline-leaderboard-card" aria-labelledby="inline-leaderboard-title">
-          <div class="card-head">
-            <div>
-              <div class="eyebrow"><svg class="icon"><use href="assets/icons.svg#award"/></svg>Community simulation</div>
-              <h2 id="inline-leaderboard-title">Top sponsors</h2>
-            </div>
-          </div>
-          <p class="leaderboard-note">Testnet play money, not a real donation ranking.</p>
-          <ol id="inline-leaderboard" class="leaderboard-list"></ol>
-        </article>
-      </div>
-    </section>
-
+    <div class="tab-view companies-tab-view" data-panel="companies" hidden>
     <section class="companies-band" id="companies" aria-labelledby="companies-heading">
         <div class="wrap companies-grid">
           <div class="companies-intro">
@@ -310,6 +267,7 @@
           </aside>
         </div>
       </section>
+    </div>
 
   </main>
 
@@ -328,24 +286,6 @@
       <li><strong>Sponsor &amp; verify</strong>Sponsor individual trees or bulk corporate bundles (€1–€50) and manage all Avalanche Fuji certificates, billing details, and ESG exports in your account.</li>
     </ol>
     <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
-  </dialog>
-  <dialog id="certificates" aria-labelledby="cert-title">
-    <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="cert-title">Certificates</h2>
-    <p class="hint">Avalanche Fuji testnet · Play money only</p>
-    <ul id="certs" class="ring-cert-list"></ul>
-    <section id="dialog-leaderboard-wrap" class="dialog-leaderboard" aria-labelledby="dialog-leaderboard-title">
-      <h3 id="dialog-leaderboard-title">Top sponsors</h3>
-      <p class="leaderboard-note">Testnet play money, not a real donation ranking.</p>
-      <ol id="dialog-leaderboard" class="leaderboard-list"></ol>
-    </section>
-    <div id="impact-root" hidden></div>
-  </dialog>
-  <dialog id="log" aria-labelledby="log-title">
-    <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="log-title">Agent log</h2>
-    <p class="hint">Recent lookups and adoptions</p>
-    <ol id="agent" class="guide"></ol>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
@@ -442,7 +382,7 @@
           <h3>My Certificates</h3>
           <span class="hint">Verified on Avalanche Fuji Testnet</span>
         </div>
-        <ul id="account-certs"></ul>
+        <ul id="account-certs" class="ring-cert-list"></ul>
       </div>
 
       <form id="acct-panel-settings" class="auth-form" data-acct-panel="settings" hidden>

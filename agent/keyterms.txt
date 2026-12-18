@@ -1,50 +1,19 @@
-# Words Percept-1 should recognise (one per line). Role B may add street names here.
+# Core Vienna landmarks & street names for Percept-1 recognition (keep compact so normal speech stays clean).
 Vienna
+Wien
+Volkergasse
 Argentinierstraße
 Mariahilfer Straße
+Kärntner Ring
+Hauptallee
+Südportalstraße
 Praterstraße
 Taborstraße
-Landstraßer Hauptstraße
-Wiedner Hauptstraße
-Favoritenstraße
-Gumpendorfer Straße
-Währinger Straße
-Alser Straße
-Josefstädter Straße
-Linke Wienzeile
 Ringstraße
 Karlsplatz
-Schwedenplatz
-Rathausplatz
-Welthandelsplatz
-Prater
-Augarten
-Avalanche
-Universitätsring
-Opernring
-Parkring
-Schottenring
-Stubenring
-Schwarzenbergplatz
 Stephansplatz
-Kärntner Straße
-Graben
-Südportalstraße
-Neubaugasse
-Westbahnhof
-Hauptbahnhof
+Rathausplatz
+Schwedenplatz
 Schönbrunn
 Naschmarkt
-Volkergasse
-Volkertstraße
-Volkertplatz
-Hauptallee
-Kärntner Ring
-Spittelberg
-Museumsquartier
-Belvedere
-Stephansdom
-Donaukanal
-Gasse
-Straße
-Platz
+Avalanche

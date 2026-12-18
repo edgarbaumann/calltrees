@@ -13,6 +13,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 from dotenv import load_dotenv
@@ -412,6 +413,44 @@ async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str
     )
 
 
+def make_standalone_tools(state: CallState) -> list:
+    """Bind per-call state to plain @function_tool wrappers for mazed.PerceptSession."""
+    ctx = SimpleNamespace(userdata=state)
+
+    @function_tool(name="find_tree")
+    async def _find_tree(address: str) -> dict:
+        """Find the closest real Vienna street tree for a spoken address or landmark.
+        Never jumps to a demo tree if not found.
+
+        Args:
+            address: Vienna street and house number or landmark, e.g. "Volkergasse 2" or "Argentinierstraße 20".
+        """
+        return await find_tree(ctx, address)
+
+    @function_tool(name="adopt")
+    async def _adopt(tree_id: int, amount: float, sponsor: str, company: str | None = None) -> dict:
+        """Record a sponsorship for the current tree on Avalanche Fuji testnet after explicit yes.
+
+        Args:
+            tree_id: The active tree_id.
+            amount: Amount in euros, between 1 and 50.
+            sponsor: First name of the visitor.
+            company: Optional company name.
+        """
+        return await adopt(ctx, tree_id, amount, sponsor, company)
+
+    @function_tool(name="lookup")
+    async def _lookup(question: str) -> dict:
+        """Look up one public botanical or Vienna fact via Olostep when not in the tree record.
+
+        Args:
+            question: One short question including species or street.
+        """
+        return await lookup(ctx, question)
+
+    return [_find_tree, _adopt, _lookup, city_page]
+
+
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
@@ -420,17 +459,24 @@ async def entrypoint(ctx: JobContext) -> None:
         return
 
     state = CallState()
-    session = AgentSession(
-        userdata=state,
-        llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=load_keyterms() or None),
-        # Balanced for snappy, fluent turn-taking without false cutoffs.
-        min_endpointing_delay=0.25,
-        max_endpointing_delay=0.65,
-        min_interruption_duration=0.45,
-        min_interruption_words=1,
-        resume_false_interruption=True,
-        false_interruption_timeout=0.4,
-        user_away_timeout=15.0,
+    instructions, greeting = await call_instructions(ctx, state)
+    if not _visitor_still_here(ctx):
+        ctx.delete_room()
+        return
+
+    visitor = next(
+        (p for p in ctx.room.remote_participants.values() if not p.identity.startswith("percept-1-")),
+        None,
+    )
+    # Direct standalone Percept-1 mode: zero AgentSession double-hop audio latency
+    # and no competing VAD/interruption playback-ACK deadlocks.
+    percept = mazed.PerceptSession(
+        instructions=instructions,
+        tools=make_standalone_tools(state),
+        voice=VOICE,
+        greet=False,
+        participant_identity=visitor.identity if visitor else None,
+        keyterms=load_keyterms() or None,
     )
     released = False
 
@@ -440,7 +486,7 @@ async def entrypoint(ctx: JobContext) -> None:
             return
         released = True
         with contextlib.suppress(Exception):
-            await session.aclose()
+            await percept.aclose()
 
     ctx.add_shutdown_callback(release)
 
@@ -451,21 +497,18 @@ async def entrypoint(ctx: JobContext) -> None:
         ctx.shutdown("visitor ended the call")
 
     ctx.room.on("participant_disconnected", on_left)
-    instructions, greeting = await call_instructions(ctx, state)
-    if not _visitor_still_here(ctx):
-        return
-    await session.start(
-        agent=Agent(
-            instructions=instructions,
-            tools=[find_tree, adopt, lookup, city_page],
-        ),
-        room=ctx.room,
+    await percept.start(ctx.room)
+    print(
+        f"PerceptSession started (standalone, lang={state.lang}, tree={state.tree_id}, visitor={visitor.identity if visitor else None})",
+        flush=True,
     )
     if not _visitor_still_here(ctx):
+        await release("visitor left")
         ctx.delete_room()
         ctx.shutdown("visitor ended the call")
         return
-    await session.generate_reply(instructions=greeting)
+    await percept.generate_reply(instructions=greeting)
+    await percept.wait_closed()
 
 
 if __name__ == "__main__":
