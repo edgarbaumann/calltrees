@@ -7,6 +7,41 @@ const {
   sendError,
 } = require("./_lib");
 
+// Shown only while no real company certificate exists. Names are fictional.
+const DEMO_COMPANIES = [
+  {
+    company: "Acme GmbH (demo)",
+    tree_count: 2,
+    road_count: 0,
+    certificate_count: 2,
+    total_eur: 60,
+    certificates: [
+      { certificate_id: 101, kind: "tree", tree_id: 303658, species: "Ginkgo biloba 'Autumn Gold' (Fächerblattbaum)", street: "Südportalstraße", amount: 50, tx_url: null, time: "14:20" },
+      { certificate_id: 102, kind: "tree", tree_id: 395521, species: "Hibiscus syriacus 'Blue Bird' (Garteneibisch)", street: "Argentinierstraße", amount: 10, tx_url: null, time: "14:22" },
+    ],
+  },
+  {
+    company: "Nordlicht AG (demo)",
+    tree_count: 1,
+    road_count: 0,
+    certificate_count: 1,
+    total_eur: 25,
+    certificates: [
+      { certificate_id: 103, kind: "tree", tree_id: 5596, species: "Platanus x acerifolia (Ahornblättrige Platane)", street: "Kärntner Ring", amount: 25, tx_url: null, time: "14:30" },
+    ],
+  },
+  {
+    company: "Linden & Co (demo)",
+    tree_count: 1,
+    road_count: 0,
+    certificate_count: 1,
+    total_eur: 15,
+    certificates: [
+      { certificate_id: 104, kind: "tree", tree_id: 39940, species: "Aesculus hippocastanum (Rosskastanie)", street: "Hauptallee", amount: 15, tx_url: null, time: "14:35" },
+    ],
+  },
+];
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const action = String(req.query?.action || "").trim().toLowerCase();
@@ -36,11 +71,13 @@ module.exports = async (req, res) => {
         all = [];
       }
       const companies = summarizeCompanies(all);
+      const shown = companies.length ? companies : DEMO_COMPANIES;
       res.status(200).json({
-        companies,
-        total_companies: companies.length,
-        total_trees: companies.reduce((sum, c) => sum + c.tree_count, 0),
-        total_eur: Math.round(companies.reduce((sum, c) => sum + c.total_eur, 0) * 100) / 100,
+        companies: shown,
+        total_companies: shown.length,
+        total_trees: shown.reduce((sum, c) => sum + c.tree_count, 0),
+        total_eur: Math.round(shown.reduce((sum, c) => sum + c.total_eur, 0) * 100) / 100,
+        demo: companies.length === 0,
       });
       return;
     }
