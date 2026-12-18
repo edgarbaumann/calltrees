@@ -1,0 +1,560 @@
+{
+ "source": "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)",
+ "retrieved": "2026-12-18",
+ "register_entries": 233925,
+ "trees_counted": 229735,
+ "districts": [
+  {
+   "district": 1,
+   "name": "Innere Stadt",
+   "trees": 4391,
+   "young_since_2020": 691,
+   "before_1900": 62,
+   "lat": 48.20813,
+   "lon": 16.37037,
+   "top_genera": [
+    "Celtis",
+    "Acer",
+    "Tilia"
+   ],
+   "oldest": {
+    "tree_id": 193786,
+    "species": "Sophora japonica (Schnurbaum)",
+    "planted": 1860,
+    "street": "01., Stadtpark, MA42",
+    "lat": 48.203669,
+    "lon": 16.379102,
+    "trunk_cm": 444,
+    "height": "21-25 m"
+   }
+  },
+  {
+   "district": 2,
+   "name": "Leopoldstadt",
+   "trees": 21083,
+   "young_since_2020": 3344,
+   "before_1900": 845,
+   "lat": 48.2111,
+   "lon": 16.40663,
+   "top_genera": [
+    "Aesculus",
+    "Acer",
+    "Tilia"
+   ],
+   "oldest": {
+    "tree_id": 350492,
+    "species": "Populus alba (Silberpappel)",
+    "planted": 1758,
+    "street": "02., Prater - Golfwiese, MA42",
+    "lat": 48.200991,
+    "lon": 16.42419,
+    "trunk_cm": 668,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 3,
+   "name": "Landstraße",
+   "trees": 6537,
+   "young_since_2020": 1175,
+   "before_1900": 35,
+   "lat": 48.19505,
+   "lon": 16.39386,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Celtis"
+   ],
+   "oldest": {
+    "tree_id": 11097,
+    "species": "Platanus orientalis (Orientalische Platane)",
+    "planted": 1780,
+    "street": "Rennweg",
+    "lat": 48.195367,
+    "lon": 16.383857,
+    "trunk_cm": 638,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 4,
+   "name": "Wieden",
+   "trees": 1698,
+   "young_since_2020": 385,
+   "before_1900": 6,
+   "lat": 48.19277,
+   "lon": 16.37009,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Platanus"
+   ],
+   "oldest": {
+    "tree_id": 208821,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1840,
+    "street": "04., Resselpark, MA42",
+    "lat": 48.199397,
+    "lon": 16.369677,
+    "trunk_cm": 465,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 5,
+   "name": "Margareten",
+   "trees": 2206,
+   "young_since_2020": 366,
+   "before_1900": 3,
+   "lat": 48.18602,
+   "lon": 16.35402,
+   "top_genera": [
+    "Acer",
+    "Celtis",
+    "Tilia"
+   ],
+   "oldest": {
+    "tree_id": 190012,
+    "species": "Ailanthus altissima (Götterbaum)",
+    "planted": 1893,
+    "street": "Rechte Wienzeile",
+    "lat": 48.189532,
+    "lon": 16.3509,
+    "trunk_cm": 330,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 6,
+   "name": "Mariahilf",
+   "trees": 1498,
+   "young_since_2020": 369,
+   "before_1900": 2,
+   "lat": 48.19444,
+   "lon": 16.34874,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Carpinus"
+   ],
+   "oldest": {
+    "tree_id": 232822,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1889,
+    "street": "06., Schmalzhoftempelpark, MA42",
+    "lat": 48.195236,
+    "lon": 16.34788,
+    "trunk_cm": 330,
+    "height": "21-25 m"
+   }
+  },
+  {
+   "district": 7,
+   "name": "Neubau",
+   "trees": 1326,
+   "young_since_2020": 315,
+   "before_1900": 0,
+   "lat": 48.20282,
+   "lon": 16.34381,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Gleditsia"
+   ],
+   "oldest": {
+    "tree_id": 149593,
+    "species": "Ailanthus altissima (Götterbaum)",
+    "planted": 1900,
+    "street": "Apollogasse",
+    "lat": 48.198182,
+    "lon": 16.342522,
+    "trunk_cm": 285,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 8,
+   "name": "Josefstadt",
+   "trees": 971,
+   "young_since_2020": 279,
+   "before_1900": 3,
+   "lat": 48.21146,
+   "lon": 16.34526,
+   "top_genera": [
+    "Acer",
+    "Celtis",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 130254,
+    "species": "Platanus orientalis (Orientalische Platane)",
+    "planted": 1815,
+    "street": "Landesgerichtsstraße",
+    "lat": 48.213012,
+    "lon": 16.355763,
+    "trunk_cm": 445,
+    "height": "21-25 m"
+   }
+  },
+  {
+   "district": 9,
+   "name": "Alsergrund",
+   "trees": 3182,
+   "young_since_2020": 558,
+   "before_1900": 25,
+   "lat": 48.22122,
+   "lon": 16.35708,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Platanus"
+   ],
+   "oldest": {
+    "tree_id": 218877,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1839,
+    "street": "09., Liechtensteinpark - Spielplatz, MA42",
+    "lat": 48.223066,
+    "lon": 16.35886,
+    "trunk_cm": 568,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 10,
+   "name": "Favoriten",
+   "trees": 21133,
+   "young_since_2020": 3201,
+   "before_1900": 6,
+   "lat": 48.16066,
+   "lon": 16.37774,
+   "top_genera": [
+    "Acer",
+    "Pinus",
+    "Tilia"
+   ],
+   "oldest": {
+    "tree_id": 331540,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1859,
+    "street": "Maillygasse",
+    "lat": 48.158806,
+    "lon": 16.364026,
+    "trunk_cm": 478,
+    "height": "11-15 m"
+   }
+  },
+  {
+   "district": 11,
+   "name": "Simmering",
+   "trees": 11280,
+   "young_since_2020": 1587,
+   "before_1900": 18,
+   "lat": 48.16737,
+   "lon": 16.43544,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Populus"
+   ],
+   "oldest": {
+    "tree_id": 35559,
+    "species": "Aesculus hippocastanum (Rosskastanie)",
+    "planted": 1890,
+    "street": "Neugebäudestraße",
+    "lat": 48.161563,
+    "lon": 16.436504,
+    "trunk_cm": 300,
+    "height": "11-15 m"
+   }
+  },
+  {
+   "district": 12,
+   "name": "Meidling",
+   "trees": 9389,
+   "young_since_2020": 1191,
+   "before_1900": 26,
+   "lat": 48.17222,
+   "lon": 16.32355,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Aesculus"
+   ],
+   "oldest": {
+    "tree_id": 204047,
+    "species": "Quercus robur (Stieleiche)",
+    "planted": 1842,
+    "street": "12., Theodor-Körner-Park, MA42",
+    "lat": 48.172976,
+    "lon": 16.328573,
+    "trunk_cm": 430,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 13,
+   "name": "Hietzing",
+   "trees": 11769,
+   "young_since_2020": 1348,
+   "before_1900": 19,
+   "lat": 48.17768,
+   "lon": 16.28009,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Aesculus"
+   ],
+   "oldest": {
+    "tree_id": 120488,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1810,
+    "street": "Am Platz",
+    "lat": 48.185789,
+    "lon": 16.301895,
+    "trunk_cm": 424,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 14,
+   "name": "Penzing",
+   "trees": 10027,
+   "young_since_2020": 1326,
+   "before_1900": 140,
+   "lat": 48.20194,
+   "lon": 16.27632,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 282130,
+    "species": "Tilia cordata (Winterlinde)",
+    "planted": 1658,
+    "street": "14., Baumschule Mauerbach, D7",
+    "lat": 48.217266,
+    "lon": 16.217018,
+    "trunk_cm": 731,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 15,
+   "name": "Rudolfsheim-Fünfhaus",
+   "trees": 5447,
+   "young_since_2020": 1064,
+   "before_1900": 68,
+   "lat": 48.19532,
+   "lon": 16.32496,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Gleditsia"
+   ],
+   "oldest": {
+    "tree_id": 12674,
+    "species": "Tilia tomentosa (Silberlinde)",
+    "planted": 1802,
+    "street": "Sporckplatz",
+    "lat": 48.202866,
+    "lon": 16.311139,
+    "trunk_cm": 148,
+    "height": "11-15 m"
+   }
+  },
+  {
+   "district": 16,
+   "name": "Ottakring",
+   "trees": 7460,
+   "young_since_2020": 1435,
+   "before_1900": 24,
+   "lat": 48.21399,
+   "lon": 16.30887,
+   "top_genera": [
+    "Acer",
+    "Aesculus",
+    "Tilia"
+   ],
+   "oldest": {
+    "tree_id": 223832,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1831,
+    "street": "16., Kongreßpark, MA42",
+    "lat": 48.22164,
+    "lon": 16.309092,
+    "trunk_cm": 426,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 17,
+   "name": "Hernals",
+   "trees": 4927,
+   "young_since_2020": 815,
+   "before_1900": 72,
+   "lat": 48.22683,
+   "lon": 16.30769,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 169104,
+    "species": "Fagus sylvatica (Rotbuche)",
+    "planted": 1801,
+    "street": "Geroldgasse",
+    "lat": 48.240574,
+    "lon": 16.283782,
+    "trunk_cm": 343,
+    "height": "11-15 m"
+   }
+  },
+  {
+   "district": 18,
+   "name": "Währing",
+   "trees": 9642,
+   "young_since_2020": 1240,
+   "before_1900": 120,
+   "lat": 48.2351,
+   "lon": 16.32545,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Pinus"
+   ],
+   "oldest": {
+    "tree_id": 131844,
+    "species": "Tilia cordata (Winterlinde)",
+    "planted": 1813,
+    "street": "Pötzleinsdorfer Straße",
+    "lat": 48.240536,
+    "lon": 16.312587,
+    "trunk_cm": 250,
+    "height": "11-15 m"
+   }
+  },
+  {
+   "district": 19,
+   "name": "Döbling",
+   "trees": 14664,
+   "young_since_2020": 1843,
+   "before_1900": 292,
+   "lat": 48.24965,
+   "lon": 16.34381,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 265109,
+    "species": "Tilia cordata (Winterlinde)",
+    "planted": 1725,
+    "street": "19., Heiligenstädter Park, MA42",
+    "lat": 48.253169,
+    "lon": 16.355912,
+    "trunk_cm": 654,
+    "height": "21-25 m"
+   }
+  },
+  {
+   "district": 20,
+   "name": "Brigittenau",
+   "trees": 7848,
+   "young_since_2020": 1006,
+   "before_1900": 42,
+   "lat": 48.23941,
+   "lon": 16.37593,
+   "top_genera": [
+    "Acer",
+    "Fraxinus",
+    "Populus"
+   ],
+   "oldest": {
+    "tree_id": 302446,
+    "species": "Populus nigra (Schwarzpappel)",
+    "planted": 1843,
+    "street": "20., Anton-Schmid-Promenade/AP, MA42",
+    "lat": 48.25306,
+    "lon": 16.372104,
+    "trunk_cm": 497,
+    "height": "21-25 m"
+   }
+  },
+  {
+   "district": 21,
+   "name": "Floridsdorf",
+   "trees": 22320,
+   "young_since_2020": 3730,
+   "before_1900": 62,
+   "lat": 48.27038,
+   "lon": 16.4105,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 298666,
+    "species": "Populus nigra (Schwarzpappel)",
+    "planted": 1850,
+    "street": "21., Floridsdorfer Aupark, MA42",
+    "lat": 48.25759,
+    "lon": 16.388218,
+    "trunk_cm": 596,
+    "height": "16-20 m"
+   }
+  },
+  {
+   "district": 22,
+   "name": "Donaustadt",
+   "trees": 34620,
+   "young_since_2020": 6342,
+   "before_1900": 95,
+   "lat": 48.23349,
+   "lon": 16.45903,
+   "top_genera": [
+    "Acer",
+    "Populus",
+    "Fraxinus"
+   ],
+   "oldest": {
+    "tree_id": 255858,
+    "species": "Populus nigra (Schwarzpappel)",
+    "planted": 1783,
+    "street": "22., Donaupark, MA42",
+    "lat": 48.239801,
+    "lon": 16.418789,
+    "trunk_cm": 612,
+    "height": "26-30 m"
+   }
+  },
+  {
+   "district": 23,
+   "name": "Liesing",
+   "trees": 16317,
+   "young_since_2020": 2241,
+   "before_1900": 5,
+   "lat": 48.14406,
+   "lon": 16.30363,
+   "top_genera": [
+    "Acer",
+    "Tilia",
+    "Aesculus"
+   ],
+   "oldest": {
+    "tree_id": 223234,
+    "species": "Platanus x acerifolia (Ahornblättrige Platane)",
+    "planted": 1869,
+    "street": "23., Fridtjof-Nansen-Park, MA42",
+    "lat": 48.143083,
+    "lon": 16.281783,
+    "trunk_cm": 435,
+    "height": "11-15 m"
+   }
+  }
+ ]
+}
