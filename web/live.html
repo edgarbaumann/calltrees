@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Call a Tree – live</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    :root { --bg:#f6f7f6; --fg:#1d2420; --muted:#5b665f; --card:#fff; --line:#d9dfdb; --accent:#2f7d4f; --on-accent:#fff; --warn:#8a5a00; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#121614; --fg:#e7ece9; --muted:#a3ada7; --card:#1b201d; --line:#2d3530; --accent:#5fbf86; --on-accent:#0d1a12; --warn:#e0b050; }
+    }
+    * { box-sizing: border-box; }
+    html { font-size: 100%; }
+    body { margin:0; font:1rem/1.5 system-ui, "Segoe UI Variable", -apple-system, sans-serif; background:var(--bg); color:var(--fg); font-variant-numeric: tabular-nums; }
+    a { color: var(--accent); }
+    a:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:4px; }
+    .page { max-width:80rem; margin:0 auto; padding:1rem; display:grid; gap:1rem; }
+    header { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; justify-content:space-between; }
+    h1 { font-size:1.75rem; margin:0; }
+    h2 { font-size:1.125rem; margin:0; }
+    .head-right { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+    #status { font-weight:600; }
+    .btn { display:inline-flex; align-items:center; min-height:44px; padding:0 1.25rem; border-radius:8px; background:var(--accent); color:var(--on-accent); font-weight:600; text-decoration:none; border:1px solid var(--accent); }
+    .btn:focus-visible { outline-color: var(--fg); }
+    .grid { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:1rem; align-items:start; }
+    .col { display:grid; gap:1rem; min-width:0; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem; display:grid; gap:.5rem; min-width:0; }
+    [hidden] { display:none !important; }
+    #map { height:28rem; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+    #map-note { color:var(--muted); }
+    .muted { color:var(--muted); }
+    .small { font-size:.875rem; }
+    .tree-name { font-size:1.75rem; font-weight:700; margin:0; overflow-wrap:anywhere; }
+    .demo { color:var(--warn); font-weight:600; }
+    ul { list-style:none; margin:0; padding:0; display:grid; gap:.5rem; }
+    li { overflow-wrap:anywhere; }
+    .cert { border-top:1px solid var(--line); padding-top:.5rem; display:grid; gap:.125rem; }
+    .cert:first-child { border-top:0; padding-top:0; }
+    .cert a { display:inline-flex; align-items:center; min-height:44px; }
+    footer { color:var(--muted); font-size:.875rem; }
+    body.stage { font-size:1.5rem; }
+    body.stage .page { max-width:none; height:100vh; padding:1rem 1.5rem; grid-template-rows:auto minmax(0, 1fr) auto; overflow:hidden; }
+    body.stage h1 { font-size:2.5rem; }
+    body.stage h2 { font-size:1.5rem; }
+    body.stage .tree-name { font-size:3rem; }
+    body.stage .grid { height:100%; min-height:0; align-items:stretch; }
+    body.stage .col { align-content:start; min-height:0; overflow:hidden; }
+    body.stage .col:first-child { display:flex; flex-direction:column; }
+    body.stage #map { flex:1; height:auto; min-height:20rem; }
+    body.stage .small { font-size:1.125rem; }
+    body.stage footer { font-size:1rem; }
+    @media (max-width: 52rem) {
+      .grid { grid-template-columns:minmax(0, 1fr); }
+      #map { height:20rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Call a Tree – live</h1>
+    <div class="head-right">
+      <div id="status" role="status" aria-live="polite">… Connecting</div>
+      <a class="btn" id="talk" href="talk.html">🎙 Talk to the tree</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div id="map" role="region" aria-label="Map of the current tree and adopted trees"></div>
+      <div id="map-note" class="small" hidden>Map not available – the rest of the page still works.</div>
+    </div>
+    <div class="col">
+      <section class="card" aria-labelledby="h-tree">
+        <h2 id="h-tree">Current tree</h2>
+        <div id="tree"><span class="muted">Waiting for a call – tell the tree where you are.</span></div>
+      </section>
+      <section class="card" aria-labelledby="h-agent">
+        <h2 id="h-agent">What the agent did</h2>
+        <ul id="agent"><li class="muted">Nothing yet.</li></ul>
+      </section>
+      <section class="card" aria-labelledby="h-certs">
+        <h2 id="h-certs">Certificates</h2>
+        <ul id="certs"></ul>
+      </section>
+    </div>
+  </div>
+
+  <footer>Data: City of Vienna – data.wien.gv.at (CC BY 4.0) · Map © OpenStreetMap contributors · Testnet play money, not real money</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var STAGE = params.get("stage") === "1";
+  if (STAGE) { document.body.classList.add("stage"); document.getElementById("talk").hidden = true; }
+  var USE_SAMPLE = location.port === "5500" || params.get("data") === "sample.json";
+  var URL_STATE = USE_SAMPLE ? "sample.json" : "/api/state";
+
+  var GENERA = {
+    Fraxinus: "ash", Acer: "maple", Tilia: "lime tree", Platanus: "plane tree", Ginkgo: "ginkgo",
+    Quercus: "oak", Aesculus: "horse chestnut", Celtis: "hackberry", Magnolia: "magnolia",
+    Prunus: "cherry tree", Pyrus: "pear tree", Styphnolobium: "pagoda tree", Sophora: "pagoda tree",
+    Carpinus: "hornbeam", Betula: "birch", Robinia: "black locust", Gleditsia: "honey locust",
+    Ulmus: "elm", Hibiscus: "hibiscus", Ostrya: "hop hornbeam", Koelreuteria: "golden rain tree"
+  };
+  function commonName(species) {
+    var genus = String(species || "").trim().split(/\s+/)[0] || "";
+    if (!genus) return "Tree";
+    var name = GENERA[genus] || genus;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  function safeUrl(u) {
+    try { var p = new URL(u); return (p.protocol === "https:" || p.protocol === "http:") ? p.href : null; }
+    catch (e) { return null; }
+  }
+  function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function num(v) { return typeof v === "number" && isFinite(v); }
+  function txLink(url) {
+    var href = safeUrl(url);
+    if (!href) return null;
+    var a = el("a", "✓ View transaction ↗");
+    a.href = href; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+
+  var statusEl = document.getElementById("status");
+  function setStatus(ok) {
+    statusEl.textContent = ok ? "▶ Live" : "■ Server not reachable – retrying";
+  }
+
+  /* ---------- map ---------- */
+  var map = null, treeMarker = null, adoptLayer = null, lastTreeId = null;
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  try {
+    if (!window.L) throw new Error("Leaflet missing");
+    map = L.map("map", { zoomControl: true }).setView([48.2082, 16.3738], 12);
+    if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize(); }).observe(document.getElementById("map"));
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "© OpenStreetMap contributors"
+    }).addTo(map);
+    adoptLayer = L.layerGroup().addTo(map);
+  } catch (e) {
+    map = null;
+    document.getElementById("map").hidden = true;
+    document.getElementById("map-note").hidden = false;
+  }
+
+  function updateMap(tree, adoptions) {
+    if (!map) return;
+    try {
+      adoptLayer.clearLayers();
+      adoptions.forEach(function (a) {
+        if (num(a.lat) && num(a.lon)) {
+          L.circleMarker([a.lat, a.lon], { radius: 6, color: "#2f7d4f", fillColor: "#5fbf86", fillOpacity: .9, weight: 2 })
+            .bindTooltip("#" + a.certificate_id + " " + String(a.sponsor || "")).addTo(adoptLayer);
+        }
+      });
+      if (tree && num(tree.lat) && num(tree.lon)) {
+        var ll = [tree.lat, tree.lon];
+        if (!treeMarker) {
+          treeMarker = L.circleMarker(ll, { radius: 12, color: "#1d4d31", fillColor: "#2f7d4f", fillOpacity: 1, weight: 3 }).addTo(map);
+        } else { treeMarker.setLatLng(ll); }
+        if (tree.tree_id !== lastTreeId) {
+          lastTreeId = tree.tree_id;
+          if (reduce) map.setView(ll, 17, { animate: false });
+          else map.flyTo(ll, 17, { duration: 1.2 });
+        }
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  /* ---------- render ---------- */
+  function renderTree(t) {
+    var box = document.getElementById("tree");
+    box.replaceChildren();
+    if (!t) { box.appendChild(el("span", "Waiting for a call – tell the tree where you are.", "muted")); return; }
+    var name = commonName(t.species);
+    box.appendChild(el("p", name, "tree-name"));
+    if (t.species) box.appendChild(el("div", t.species, "muted small"));
+    if (t.demo) box.appendChild(el("div", "? Demo tree – the city register was slow or found nothing", "demo"));
+    if (t.planted) box.appendChild(el("div", "Stands here since " + t.planted));
+    if (t.height) box.appendChild(el("div", "Height: " + t.height));
+    if (t.crown) box.appendChild(el("div", "Crown: " + t.crown));
+    if (num(t.trunk_cm)) box.appendChild(el("div", "Trunk circumference " + t.trunk_cm + " cm"));
+    if (t.street) box.appendChild(el("div", t.street + (t.district != null ? ", district " + t.district : "")));
+    if (num(t.distance_m)) box.appendChild(el("div", t.distance_m + " m from the place you named"));
+    if (t.tree_id != null) box.appendChild(el("div", "Tree ID " + t.tree_id, "muted small"));
+  }
+
+  function renderAgent(t, adoptions) {
+    var ul = document.getElementById("agent");
+    ul.replaceChildren();
+    var lines = [];
+    if (t && t.address) lines.push(["Heard: " + t.address]);
+    if (t) {
+      if (t.demo) lines.push(["Register slow or no match → the demo tree answers"]);
+      else lines.push(["Looked up the City of Vienna tree register → " + commonName(t.species).toLowerCase() +
+        (num(t.distance_m) ? ", " + t.distance_m + " m away" : "") + (t.street ? " on " + t.street : "")]);
+    }
+    if (adoptions.length) {
+      var a = adoptions[adoptions.length - 1];
+      lines.push(["Adoption by " + String(a.sponsor || "?") + " → certificate #" + a.certificate_id + " → ", a]);
+    }
+    if (!lines.length) { ul.appendChild(el("li", "Nothing yet.", "muted")); return; }
+    lines.slice(0, 3).forEach(function (l) {
+      var li = el("li", l[0]);
+      if (l[1]) {
+        var link = txLink(l[1].tx_url);
+        if (link) { link.textContent = "✓ sent to Avalanche Fuji ↗"; li.appendChild(link); }
+        else li.appendChild(document.createTextNode("⏳ sending…"));
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function renderCerts(adoptions) {
+    var ul = document.getElementById("certs");
+    ul.replaceChildren();
+    if (!adoptions.length) { ul.appendChild(el("li", "No adoptions yet – ask the tree.", "muted")); return; }
+    adoptions.slice().reverse().forEach(function (a) {
+      var li = el("li", null, "cert");
+      var line = "#" + a.certificate_id + " · " + String(a.sponsor || "?");
+      if (a.company) line += " for " + a.company;
+      line += " · €" + a.amount + " · " + commonName(a.species) + (a.street ? ", " + a.street : "") + (a.time ? " · " + a.time : "");
+      li.appendChild(el("div", line));
+      var link = txLink(a.tx_url);
+      if (link) li.appendChild(link);
+      else li.appendChild(el("div", "⏳ Sending to Avalanche Fuji…", "muted"));
+      ul.appendChild(li);
+    });
+  }
+
+  var lastJson = null;
+  function render(data) {
+    var t = data && data.current_tree || null;
+    var adoptions = (data && Array.isArray(data.adoptions)) ? data.adoptions : [];
+    var key = JSON.stringify(data);
+    if (key !== lastJson) {
+      lastJson = key;
+      renderTree(t); renderAgent(t, adoptions); renderCerts(adoptions);
+    }
+    updateMap(t, adoptions);
+  }
+
+  /* ---------- polling ---------- */
+  async function refresh() {
+    try {
+      var res = await fetch(URL_STATE, { signal: AbortSignal.timeout(1800), cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var data = await res.json();
+      render(data);
+      setStatus(true);
+    } catch (e) {
+      setStatus(false);
+    } finally {
+      setTimeout(refresh, 2000);
+    }
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
