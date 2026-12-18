@@ -7,6 +7,7 @@ If anything fails or is slow, a fixed demo tree is returned with "demo": true.
 """
 from __future__ import annotations
 
+import asyncio
 import math
 from datetime import date
 
@@ -15,7 +16,8 @@ import httpx
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 WFS_URL = "https://data.wien.gv.at/daten/geo"
 HEADERS = {"User-Agent": "call-a-tree-hackathon/0.1 (Grok Build Hackathon Vienna)"}
-TIMEOUT_S = 4.0
+TIMEOUT_S = 4.0  # per request
+TOTAL_TIMEOUT_S = 4.5  # whole lookup; the agent should answer in under 5 s
 SOURCE = "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"
 
 # Real tree from the register (Argentinierstraße, 1040 Wien), used as fallback.
@@ -108,23 +110,27 @@ async def nearest_tree(client: httpx.AsyncClient, lat: float, lon: float, radius
     }
 
 
+async def _lookup(address: str | None, lat: float | None, lon: float | None) -> dict:
+    async with httpx.AsyncClient(timeout=TIMEOUT_S, headers=HEADERS) as client:
+        if lat is None or lon is None:
+            if not address:
+                raise ValueError("no address and no coordinates")
+            point = await geocode(client, address)
+            if point is None:
+                raise LookupError(f"address not found: {address}")
+            lat, lon = point
+        for radius in (150, 500):
+            tree = await nearest_tree(client, lat, lon, radius)
+            if tree:
+                tree["address"] = address or f"{lat:.5f}, {lon:.5f}"
+                return tree
+        raise LookupError("no tree nearby")
+
+
 async def find_tree(address: str | None = None, lat: float | None = None, lon: float | None = None) -> dict:
-    """Return the nearest real tree, or the demo tree if anything goes wrong."""
+    """Return the nearest real tree, or the demo tree if anything goes wrong or takes too long."""
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT_S, headers=HEADERS) as client:
-            if lat is None or lon is None:
-                if not address:
-                    raise ValueError("no address and no coordinates")
-                point = await geocode(client, address)
-                if point is None:
-                    raise LookupError(f"address not found: {address}")
-                lat, lon = point
-            for radius in (150, 500):
-                tree = await nearest_tree(client, lat, lon, radius)
-                if tree:
-                    tree["address"] = address or f"{lat:.5f}, {lon:.5f}"
-                    return tree
-            raise LookupError("no tree nearby")
+        return await asyncio.wait_for(_lookup(address, lat, lon), timeout=TOTAL_TIMEOUT_S)
     except Exception as exc:  # network, timeout, no hit: fall back to demo tree
         print(f"find_tree fallback to demo tree: {exc!r}")
         fallback = dict(DEMO_TREE)
