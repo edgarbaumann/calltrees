@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <title>Call a Tree — Vienna's Street Trees Talk Back</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,118 +11,123 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="page">
-  <header class="site-header no-print">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22v-9"/>
-          <path d="M12 13c-3.5 0-6-2.5-6-6a6 6 0 0 1 12 0c0 3.5-2.5 6-6 6Z"/>
-          <path d="M12 13c2.5 0 4.5-1.6 5-4"/>
-        </svg>
-      </div>
-      <div>
-        <h1>Call a Tree</h1>
-        <p class="tag">Vienna's open tree register · live voice, vision &amp; proof</p>
-      </div>
+<body class="map-app">
+
+<!-- Full-Viewport Interactive Vienna Map -->
+<div id="map-viewport" class="no-print">
+  <div id="map" role="region" aria-label="Interactive full-screen map of Vienna's street trees"></div>
+</div>
+
+<!-- Floating Glass Top Navigation -->
+<header class="top-bar glass no-print">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22v-9"/>
+        <path d="M12 13c-3.5 0-6-2.5-6-6a6 6 0 0 1 12 0c0 3.5-2.5 6-6 6Z"/>
+        <path d="M12 13c2.5 0 4.5-1.6 5-4"/>
+      </svg>
     </div>
-
-    <div class="head-actions">
-      <div id="status" class="status-pill" role="status" aria-live="polite">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span id="status-text">Connecting…</span>
-      </div>
-      <button id="sample-toggle" type="button" class="stage-hide" title="Switch between live server and sample data">Preview sample</button>
-      <button id="theme-toggle" type="button" class="btn-icon stage-hide" aria-label="Toggle color theme" title="Toggle light/dark theme">☀</button>
-      <button id="speak" type="button" hidden>🔊 Enable voice</button>
-      <a class="btn-secondary stage-hide" id="explore-link" href="explore.html">🗺 Explore 234k trees</a>
-      <a class="btn stage-hide" id="talk" href="talk.html">🎙 Talk to the tree</a>
-    </div>
-  </header>
-
-  <div class="layout">
-    <section class="card map-card no-print" aria-label="Interactive Vienna tree map">
-      <div class="map-stage">
-        <div class="map-hud-top">
-          <div id="hud-loc" class="hud-pill" hidden></div>
-          <div id="hud-heard" class="hud-pill heard" hidden></div>
-        </div>
-        <div id="map" role="region" aria-label="Map of the current tree and nearby Vienna trees"></div>
-      </div>
-
-      <div class="map-bar">
-        <label class="check stage-hide" for="nearby">
-          <input id="nearby" type="checkbox" checked>
-          <span id="nearby-label">Nearby Vienna trees (250 m)</span>
-        </label>
-        <div id="legend" class="legend" hidden></div>
-      </div>
-
-      <p id="map-fallback" class="muted" hidden>
-        Map unavailable — <a id="osm-link" href="https://www.openstreetmap.org/" target="_blank" rel="noopener">Open in OpenStreetMap ↗</a>
-      </p>
-    </section>
-
-    <div class="stack">
-      <section class="card" aria-labelledby="h-tree">
-        <div class="between">
-          <span id="h-tree" class="eyebrow">Active street tree</span>
-          <span id="tree-id-chip" class="id-chip" hidden></span>
-        </div>
-        <div id="tree"><p class="muted">Waiting for a call — tell the tree where you are in Vienna.</p></div>
-      </section>
-
-      <!-- Tabbed workspace on normal view -->
-      <section class="card stage-hide" id="workspace-card" aria-label="Certificates, agent log and impact proof">
-        <div class="tabs" role="tablist" aria-label="Details">
-          <button class="tab-btn" role="tab" id="tab-certs" aria-selected="true" aria-controls="panel-certs" data-tab="certs">
-            Certificates <span id="cnt-certs" class="count-pill">0</span>
-          </button>
-          <button class="tab-btn" role="tab" id="tab-agent" aria-selected="false" aria-controls="panel-agent" data-tab="agent">
-            Agent log <span id="cnt-agent" class="count-pill">0</span>
-          </button>
-          <button class="tab-btn" role="tab" id="tab-impact" aria-selected="false" aria-controls="panel-impact" data-tab="impact">
-            Impact proof <span id="cnt-impact" class="count-pill">0</span>
-          </button>
-        </div>
-
-        <div id="panel-certs" role="tabpanel" aria-labelledby="tab-certs">
-          <div id="impact-preview" style="margin-bottom:0.75rem" hidden></div>
-          <ul id="certs" class="certs"></ul>
-          <div class="row" style="margin-top:0.65rem">
-            <button id="print-cert" type="button" class="mini-btn" hidden>🖨 Print latest certificate</button>
-          </div>
-        </div>
-
-        <div id="panel-agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
-          <ol id="agent" class="steps"><li class="muted">Nothing yet.</li></ol>
-        </div>
-
-        <div id="panel-impact" role="tabpanel" aria-labelledby="tab-impact" hidden>
-          <div id="impact-list" style="display:grid;gap:0.75rem"></div>
-        </div>
-      </section>
-
-      <!-- Stage-only compact panels (?stage=1) -->
-      <section class="card" id="stage-agent-card" hidden aria-label="What the agent did">
-        <span class="eyebrow">What the agent did</span>
-        <ol id="stage-agent" class="steps"></ol>
-      </section>
-
-      <section class="card" id="latest" hidden aria-label="Latest certificate">
-        <span class="eyebrow">Latest certificate</span>
-        <div id="latest-body"></div>
-      </section>
+    <div>
+      <h1>Call a Tree</h1>
+      <p class="tag">Vienna's open tree register · voice, vision &amp; proof</p>
     </div>
   </div>
 
-  <article id="print-area" class="print-only"></article>
+  <div class="top-center">
+    <div id="hud-loc" class="hud-chip" hidden></div>
+    <div id="hud-heard" class="hud-chip muted-chip" hidden></div>
+  </div>
 
-  <footer>
-    Data: City of Vienna – data.wien.gv.at (CC BY 4.0) · Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Testnet play money only · Not an official City of Vienna service.
-  </footer>
-</div>
+  <div class="head-actions">
+    <div id="status" class="status-pill" role="status" aria-live="polite">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span id="status-text">Connecting…</span>
+    </div>
+    <button id="sample-toggle" type="button" class="stage-hide" title="Switch between live server and sample data">Sample</button>
+    <button id="theme-toggle" type="button" class="btn-icon stage-hide" aria-label="Toggle map &amp; UI theme" title="Toggle dark/light theme">☀</button>
+    <button id="drawer-toggle" type="button" class="stage-hide" aria-expanded="true" title="Toggle side panel">Hide panel</button>
+    <button id="speak" type="button" hidden>🔊 Enable voice</button>
+    <a class="btn-secondary stage-hide" id="explore-link" href="explore.html">🗺 Explore 234k</a>
+    <a class="btn stage-hide" id="talk" href="talk.html">🎙 Talk to the tree</a>
+  </div>
+</header>
+
+<!-- Floating Bottom-Left Map Dock -->
+<aside class="map-dock glass no-print" aria-label="Map controls and legend">
+  <div class="row">
+    <button id="center-btn" type="button" class="mini-btn stage-hide" title="Fly back to active tree">🎯 Active tree</button>
+    <label class="check stage-hide" for="nearby">
+      <input id="nearby" type="checkbox" checked>
+      <span id="nearby-label">Live Vienna trees</span>
+    </label>
+  </div>
+  <div id="legend" class="legend" hidden></div>
+  <div id="map-fallback" class="muted" hidden>
+    Map unavailable — <a id="osm-link" href="https://www.openstreetmap.org/" target="_blank" rel="noopener">Open in OpenStreetMap ↗</a>
+  </div>
+  <div class="dock-credit">
+    Data: City of Vienna – data.wien.gv.at (CC BY 4.0) · Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Testnet play money only
+  </div>
+</aside>
+
+<!-- Floating Right Glass Inspector Drawer -->
+<aside class="drawer glass no-print" aria-label="Active tree details">
+  <div class="drawer-scroll">
+    <section class="panel-section" aria-labelledby="h-tree">
+      <div class="between">
+        <span id="h-tree" class="eyebrow">Active street tree</span>
+        <span id="tree-id-chip" class="id-chip" hidden></span>
+      </div>
+      <div id="tree"><p class="muted">Waiting for a call — tell the tree where you are in Vienna.</p></div>
+    </section>
+
+    <!-- Tabbed Details (normal view) -->
+    <section class="panel-section stage-hide" id="workspace-card" aria-label="Certificates, agent log and impact proof">
+      <div class="tabs" role="tablist" aria-label="Details">
+        <button class="tab-btn" role="tab" id="tab-certs" aria-selected="true" aria-controls="panel-certs" data-tab="certs">
+          Certificates <span id="cnt-certs" class="count-pill">0</span>
+        </button>
+        <button class="tab-btn" role="tab" id="tab-agent" aria-selected="false" aria-controls="panel-agent" data-tab="agent">
+          Agent log <span id="cnt-agent" class="count-pill">0</span>
+        </button>
+        <button class="tab-btn" role="tab" id="tab-impact" aria-selected="false" aria-controls="panel-impact" data-tab="impact">
+          Impact <span id="cnt-impact" class="count-pill">0</span>
+        </button>
+      </div>
+
+      <div id="panel-certs" role="tabpanel" aria-labelledby="tab-certs">
+        <div id="impact-preview" style="margin-bottom:0.65rem" hidden></div>
+        <ul id="certs" class="certs"></ul>
+        <div class="row" style="margin-top:0.6rem">
+          <button id="print-cert" type="button" class="mini-btn" hidden>🖨 Print latest certificate</button>
+        </div>
+      </div>
+
+      <div id="panel-agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
+        <ol id="agent" class="steps"><li class="muted">Nothing yet.</li></ol>
+      </div>
+
+      <div id="panel-impact" role="tabpanel" aria-labelledby="tab-impact" hidden>
+        <div id="impact-list" style="display:grid;gap:0.65rem"></div>
+      </div>
+    </section>
+
+    <!-- Stage-only compact panels (?stage=1) -->
+    <section class="panel-section" id="stage-agent-card" hidden aria-label="What the agent did">
+      <span class="eyebrow">What the agent did</span>
+      <ol id="stage-agent" class="steps"></ol>
+    </section>
+
+    <section class="panel-section" id="latest" hidden aria-label="Latest certificate">
+      <span class="eyebrow">Latest certificate</span>
+      <div id="latest-body"></div>
+    </section>
+  </div>
+</aside>
+
+<article id="print-area" class="print-only"></article>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="app.js"></script>
 </body>

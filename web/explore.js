@@ -28,17 +28,20 @@
   };
   // Same colours as the live page (app.js), so both maps read the same.
   var YEARS = [
-    ["Before 1900", "#1b4d2e", 1900],
-    ["1900–1949", "#2f7d4f", 1950],
-    ["1950–1989", "#5fbf86", 1990],
-    ["1990–2009", "#9ccc4a", 2010],
-    ["2010 and later", "#e0b050", 99999]
+    ["Before 1900", "#10b981", 1900],
+    ["1900–1949", "#22c55e", 1950],
+    ["1950–1989", "#4ade80", 1990],
+    ["1990–2009", "#a3e635", 2010],
+    ["2010 and later", "#f59e0b", 99999]
   ];
+  var TILES = {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  };
 
   var filter = ["young", "old"].indexOf(params.get("filter")) >= 0 ? params.get("filter") : "all";
   var districts = [];
   var veterans = null;
-  var map, districtLayer, veteranLayer, liveLayer, oldestLayer;
+  var map, tileLayer, districtLayer, veteranLayer, liveLayer, oldestLayer;
   var liveAbort = null, moveTimer = null;
 
   /* ---------- helpers ---------- */
@@ -90,6 +93,16 @@
     return box;
   }
 
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+  function applyTileLayer() {
+    if (!map || !window.L || tileLayer) return;
+    tileLayer = L.tileLayer(TILES.url, {
+      maxZoom: 19, attribution: "© OpenStreetMap contributors"
+    }).addTo(map);
+  }
+
   /* ---------- map ---------- */
   function initMap() {
     if (!window.L) { info("Map not available – the tables still work."); $("map").hidden = true; return; }
@@ -97,9 +110,7 @@
     var at = (params.get("at") || "").split(",").map(Number);
     var start = at.length === 2 && isFinite(at[0]) && isFinite(at[1]) ? [[at[0], at[1]], 17] : [[48.2082, 16.3738], 11];
     map = L.map("map", { preferCanvas: true }).setView(start[0], start[1]);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "© OpenStreetMap contributors"
-    }).addTo(map);
+    applyTileLayer();
     districtLayer = L.layerGroup().addTo(map);
     veteranLayer = L.layerGroup().addTo(map);
     liveLayer = L.layerGroup().addTo(map);
@@ -287,6 +298,17 @@
   });
 
   /* ---------- start ---------- */
+  var themeBtn = $("theme-toggle");
+  if (themeBtn) {
+    themeBtn.textContent = currentTheme() === "dark" ? "☀" : "☾";
+    themeBtn.addEventListener("click", function () {
+      var next = currentTheme() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      themeBtn.textContent = next === "dark" ? "☀" : "☾";
+      try { localStorage.setItem("callatree_theme", next); } catch (e) {}
+      applyTileLayer();
+    });
+  }
   var searchEl = $("district-search");
   if (searchEl) {
     searchEl.addEventListener("input", function () {
