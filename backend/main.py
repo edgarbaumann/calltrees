@@ -120,6 +120,22 @@ async def find_tree(body: FindTreeIn, request: Request) -> dict:
     return tree
 
 
+@app.on_event("startup")
+async def _preload_crypto() -> None:
+    """Import the crypto module (web3, about 1 s) at start, not during the first adoption,
+    so the first adoption also fits into the 4 s wait. Missing module = fine, adopt stays pending."""
+    async def load() -> None:
+        try:
+            await asyncio.to_thread(__import__, "crypto.adoption")
+            print("crypto module preloaded")
+        except Exception as exc:
+            print(f"crypto module not loaded yet ({type(exc).__name__}); adoptions stay pending")
+
+    task = asyncio.create_task(load())
+    BACKGROUND.add(task)
+    task.add_done_callback(BACKGROUND.discard)
+
+
 async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
     """Runs in the background: one testnet transaction, then the certificate gets its link."""
     try:
