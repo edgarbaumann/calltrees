@@ -1,14 +1,8 @@
-"""Call a Tree – Percept-1 voice + vision agent (role A).
+"""Call a Tree – Percept-1 multilingual voice + vision agent.
 
-Percept-1 (Mazed) listens, talks and sees the user's camera through LiveKit. The tree speaks German.
-The tree's personality lives in agent/instructions.md (role B) and is loaded at start.
-Tools call our own server (backend/main.py), which must be running.
-
-Start (from the repo root, .env filled in by A):
-    python backend/agent.py dev
-Test: http://localhost:8000/talk.html (or the Agent Console in LiveKit Cloud). Never `console` mode.
-Do not enable video_input and do not add stt/tts/vad: Percept-1 subscribes to camera and mic itself.
-Docs: https://percept.mazed.ai/#quickstart  ·  https://percept.mazed.ai/#guide-tools
+Percept-1 (Mazed) listens, talks (in any language) and sees the user's camera through LiveKit.
+The tree's personality lives in agent/instructions.md and is loaded at start.
+Tools call our own server (backend/main.py), Olostep, and Apify.
 """
 from __future__ import annotations
 
@@ -33,10 +27,10 @@ VOICE = os.getenv("TREE_VOICE", "sophie")  # "derek" or "sophie", fixed per sess
 INSTRUCTIONS_FILE = ROOT / "agent" / "instructions.md"
 KEYTERMS_FILE = ROOT / "agent" / "keyterms.txt"
 TOOL_LIMIT_S = 4.8
-WEB_LIMIT_S = 3.0
+WEB_LIMIT_S = 9.0
 GREETING = (
-    "Sprich nur Deutsch. Sag genau diesen Satz und sonst nichts: "
-    "Hallo, ich bin ein Straßenbaum in Wien. Sag mir Straße und Hausnummer."
+    "Greet the visitor warmly in one very short sentence in their preferred language "
+    "(default English or German if unspecified) and ask for a Vienna street and house number."
 )
 
 
@@ -260,13 +254,16 @@ def _visitor_still_here(ctx: JobContext) -> bool:
 
 
 async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str]:
-    """Resolve the visitor's signed selection for this room, never the shared map state."""
+    """Resolve the visitor's signed selection and preferred language for this room."""
     instructions = load_instructions()
     visitor = next((p for p in ctx.room.remote_participants.values()
                     if p.identity.startswith("visitor-")), None)
     selected = visitor.attributes.get("tree_id") if visitor else None
+    lang = (visitor.attributes.get("lang") or "").strip() if visitor else ""
+    lang_hint = f"Preferred starting language: {lang}. Still switch automatically if the visitor speaks another language." if lang and lang != "auto" else "Start in English or German and mirror whatever language the visitor speaks."
+    instructions += "\n" + lang_hint
     if not selected:
-        return instructions, GREETING
+        return instructions, GREETING + f" ({lang_hint})"
     try:
         if not (selected.isascii() and selected.isdigit() and len(selected) <= 10 and int(selected) > 0):
             raise ValueError("Invalid selection")
@@ -276,17 +273,15 @@ async def call_instructions(ctx: JobContext, state: CallState) -> tuple[str, str
     except Exception as exc:
         print(f"Selected tree unavailable ({type(exc).__name__})", flush=True)
         return instructions, (
-            "Sprich nur Deutsch. Sag, dass der gewählte Baum gerade nicht geladen werden konnte, "
-            "und frag nach einer Straße in Wien."
+            f"{lang_hint} Say briefly that the chosen tree could not be loaded right now, and ask for a street in Vienna."
         )
     state.tree_id = tree["tree_id"]
     facts = {key: tree[key] for key in ("tree_id", "species", "street", "district", "planted",
                                        "height", "crown", "trunk_cm") if tree.get(key) is not None}
     instructions += "\nSelected tree for this call (register data): " + json.dumps(facts, ensure_ascii=False)
     return instructions, (
-        "Sprich nur Deutsch. Stelle dich in einem kurzen Satz als dieser Baum vor. "
-        "Nenne die deutsche Art, die Straße und das Pflanzjahr, wenn sie bekannt sind. "
-        "Frag nicht nach dem Ort."
+        f"{lang_hint} Introduce yourself in one short, natural sentence as this tree "
+        "(species, street, and planting year if known). Do not ask for a location."
     )
 
 
@@ -301,14 +296,14 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         userdata=state,
         llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=load_keyterms() or None),
-        # Short noises must not count as a turn, or the tree waits and answers late.
-        min_endpointing_delay=0.35,
-        max_endpointing_delay=1.0,
-        min_interruption_duration=1.2,
-        min_interruption_words=3,
+        # Tuned for snappy, responsive multilingual conversation.
+        min_endpointing_delay=0.2,
+        max_endpointing_delay=0.55,
+        min_interruption_duration=0.45,
+        min_interruption_words=1,
         resume_false_interruption=True,
-        false_interruption_timeout=0.6,
-        user_away_timeout=12.0,
+        false_interruption_timeout=0.35,
+        user_away_timeout=15.0,
     )
     released = False
 
@@ -335,7 +330,7 @@ async def entrypoint(ctx: JobContext) -> None:
     await session.start(
         agent=Agent(
             instructions=instructions,
-            tools=[find_tree, adopt, find_pothole, fix_pothole, lookup, city_page],
+            tools=[find_tree, adopt, lookup, city_page],
         ),
         room=ctx.room,
     )

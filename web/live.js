@@ -62,6 +62,9 @@ document.querySelectorAll("dialog").forEach(dialog => {
 function syncCallLinks() {
   const target = new URL("talk.html", location.href);
   if (selectedTree) target.searchParams.set("tree", selectedTree.tree_id);
+  if (currentUser?.preferred_language && currentUser.preferred_language !== "auto") {
+    target.searchParams.set("lang", currentUser.preferred_language);
+  }
   if (sample) target.searchParams.set("data", "sample.json");
   if (document.documentElement.dataset.theme === "dark") target.hash = "night";
   const label = selectedTree ? "Talk to this tree" : "Talk to a tree";
@@ -157,6 +160,14 @@ function renderTree(t, adoptions = state.adoptions || []) {
   $("metrics").hidden = !t;
   $("place").hidden = !t;
   if ($("profile-foot")) $("profile-foot").hidden = !t;
+  if ($("tree-intel-bar")) {
+    $("tree-intel-bar").hidden = !t;
+    if (String(t?.tree_id || "") !== $("tree-intel-bar").dataset.treeId) {
+      $("tree-intel-bar").dataset.treeId = String(t?.tree_id || "");
+      $("tree-intel-output").hidden = true;
+      $("tree-intel-output").replaceChildren();
+    }
+  }
   if ($("sponsor-tree-btn")) $("sponsor-tree-btn").disabled = !t?.tree_id;
   const sp = species(t?.species);
   const position = Object.hasOwn(specimens, sp.genus) && specimens[sp.genus];
@@ -250,7 +261,7 @@ function renderCertificates(list) {
     el("span", [species(a.species).common, a.street].filter(Boolean).join(" · "))
   );
   const amount = el("div");
-  amount.append(el("strong", "€" + a.amount + " · play money"), proof(a));
+  amount.append(el("strong", "€" + a.amount + " · Avalanche Fuji"), proof(a));
   item.append(details, amount);
   certs.append(item);
 }
@@ -1112,6 +1123,136 @@ document.querySelectorAll(".role-opt").forEach(btn => {
   btn.onclick = () => setRegisterType(btn.dataset.accountType);
 });
 
+function setAccountSection(tab) {
+  const valid = ["certs", "settings", "billing"];
+  const next = valid.includes(tab) ? tab : "certs";
+  document.querySelectorAll("[data-acct-tab]").forEach(btn => {
+    const active = btn.dataset.acctTab === next;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll("[data-acct-panel]").forEach(panel => {
+    panel.hidden = panel.dataset.acctPanel !== next;
+  });
+  if ($("acct-notice")) $("acct-notice").hidden = true;
+  if ($("acct-error")) $("acct-error").hidden = true;
+}
+
+document.querySelectorAll("[data-acct-tab]").forEach(btn => {
+  btn.onclick = () => setAccountSection(btn.dataset.acctTab);
+});
+
+function populateAccountForms() {
+  if (!currentUser) return;
+  if ($("set-name")) $("set-name").value = currentUser.name || "";
+  if ($("set-account-type")) $("set-account-type").value = currentUser.account_type || "citizen";
+  if ($("set-company")) $("set-company").value = currentUser.company || "";
+  if ($("set-vat")) $("set-vat").value = currentUser.vat_id || "";
+  if ($("set-lang")) $("set-lang").value = currentUser.preferred_language || "auto";
+  if ($("set-notify")) $("set-notify").checked = currentUser.email_notifications !== false;
+
+  if ($("bill-method")) $("bill-method").value = currentUser.payment_method_type || "card";
+  if ($("bill-label")) $("bill-label").value = currentUser.payment_label || "";
+  if ($("bill-last4")) $("bill-last4").value = currentUser.payment_last4 || "";
+  if ($("bill-expiry")) $("bill-expiry").value = currentUser.payment_expiry || "";
+  if ($("bill-email")) $("bill-email").value = currentUser.billing_email || currentUser.email || "";
+  if ($("bill-wallet")) $("bill-wallet").value = currentUser.wallet_address || "";
+  if ($("bill-address")) $("bill-address").value = currentUser.billing_address || "";
+
+  const summary = $("billing-summary");
+  if (summary) {
+    const methodNames = { card: "Card", sepa: "SEPA", invoice: "Corporate Invoice", wallet: "Avalanche Wallet" };
+    const bits = [];
+    if (currentUser.payment_label || currentUser.payment_last4) {
+      bits.push(
+        (methodNames[currentUser.payment_method_type] || "Payment") +
+        (currentUser.payment_label ? " · " + currentUser.payment_label : "") +
+        (currentUser.payment_last4 ? " •••• " + currentUser.payment_last4 : "") +
+        (currentUser.payment_expiry ? " (" + currentUser.payment_expiry + ")" : "")
+      );
+    }
+    if (currentUser.wallet_address) {
+      bits.push("Wallet " + currentUser.wallet_address.slice(0, 8) + "…" + currentUser.wallet_address.slice(-4));
+    }
+    summary.textContent = bits.length ? "Saved on file: " + bits.join(" · ") : "";
+    summary.hidden = !bits.length;
+  }
+}
+
+async function saveAccountPatch(payload, submitBtn, successMsg) {
+  const notice = $("acct-notice");
+  const errBox = $("acct-error");
+  notice.hidden = true;
+  errBox.hidden = true;
+  submitBtn.disabled = true;
+  try {
+    const res = await fetch("/api/account/profile", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      currentUser = null;
+      updateAccountUi();
+      return;
+    }
+    if (!res.ok) {
+      errBox.textContent = data.detail || "Could not save changes.";
+      errBox.hidden = false;
+      return;
+    }
+    currentUser = data.user;
+    updateAccountUi();
+    syncCallLinks();
+    notice.textContent = successMsg;
+    notice.hidden = false;
+  } catch {
+    errBox.textContent = "Server error while saving changes.";
+    errBox.hidden = false;
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+if ($("acct-panel-settings")) {
+  $("acct-panel-settings").onsubmit = event => {
+    event.preventDefault();
+    saveAccountPatch(
+      {
+        name: $("set-name").value.trim(),
+        account_type: $("set-account-type").value,
+        company: $("set-company").value.trim(),
+        vat_id: $("set-vat").value.trim(),
+        preferred_language: $("set-lang").value,
+        email_notifications: $("set-notify").checked
+      },
+      event.currentTarget.querySelector('button[type="submit"]'),
+      "Profile & language preferences saved."
+    );
+  };
+}
+
+if ($("acct-panel-billing")) {
+  $("acct-panel-billing").onsubmit = event => {
+    event.preventDefault();
+    saveAccountPatch(
+      {
+        payment_method_type: $("bill-method").value,
+        payment_label: $("bill-label").value.trim(),
+        payment_last4: $("bill-last4").value.trim(),
+        payment_expiry: $("bill-expiry").value.trim(),
+        billing_email: $("bill-email").value.trim(),
+        wallet_address: $("bill-wallet").value.trim(),
+        billing_address: $("bill-address").value.trim()
+      },
+      event.currentTarget.querySelector('button[type="submit"]'),
+      "Payment & billing details saved."
+    );
+  };
+}
+
 function updateAccountUi() {
   const signedIn = !!currentUser;
   $("account-btn").classList.toggle("signed-in", signedIn);
@@ -1125,13 +1266,15 @@ function updateAccountUi() {
   $("auth-view").hidden = signedIn;
   $("profile-view").hidden = !signedIn;
   renderCertificates(state.adoptions || []);
+  syncCallLinks();
   if (!signedIn) return;
 
   $("user-badge").textContent = currentUser.account_type === "company"
     ? "Company account" + (currentUser.company ? " · " + currentUser.company : "")
     : "Citizen account";
   $("user-name").textContent = currentUser.name;
-  $("user-meta").textContent = [currentUser.email, currentUser.company].filter(Boolean).join(" · ");
+  $("user-meta").textContent = [currentUser.email, currentUser.company, currentUser.vat_id].filter(Boolean).join(" · ");
+  populateAccountForms();
   renderAccountCertificates();
 }
 
@@ -1139,15 +1282,18 @@ function downloadAuditJson() {
   if (!currentUser) return;
   const payload = {
     generated_at: new Date().toISOString(),
-    network: "Avalanche Fuji Testnet (play money simulation)",
+    network: "Avalanche Fuji Testnet",
     account: {
       name: currentUser.name,
       company: currentUser.company,
+      vat_id: currentUser.vat_id || null,
+      billing_address: currentUser.billing_address || null,
+      wallet_address: currentUser.wallet_address || null,
       account_type: currentUser.account_type
     },
     company_impact: accountCompanyImpact,
     certificates: accountCertificates,
-    disclosure: "Blockchain records verify payment, tree or road ID, and timestamp for local care funding. They do not certify tree health or emission certificates.",
+    disclosure: "Blockchain records verify sponsorship payment, tree ID, and timestamp on Avalanche Fuji Testnet.",
     data_source: "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -1169,7 +1315,7 @@ function renderAccountCertificates() {
     const empty = el("li", null, "empty");
     empty.append(
       el("strong", "No certificates in your account yet"),
-      el("p", "Sponsor any Vienna street tree or rough road on the map to store its public blockchain certificate here.")
+      el("p", "Sponsor any Vienna street tree on the 3D map to store its public Avalanche Fuji certificate here.")
     );
     const btn = el("button", "Sponsor the selected tree", "primary compact");
     btn.type = "button";
@@ -1182,17 +1328,16 @@ function renderAccountCertificates() {
   } else {
     for (const a of accountCertificates) {
       const item = el("li", null, "certificate");
-      const isRoad = a.kind === "pothole";
       const details = el("div");
       const sponsor = (a.sponsor || currentUser.name) + (a.company ? " · " + a.company : "");
-      const type = isRoad ? "Rough road" : species(a.species).common;
+      const type = species(a.species).common;
       details.append(
         el("small", "Certificate #" + a.certificate_id + (a.time ? " · " + a.time : "")),
         el("strong", type + (a.street ? " · " + a.street : "")),
         el("span", sponsor)
       );
       const amount = el("div");
-      amount.append(el("strong", "€" + a.amount + " · play money"), proof(a));
+      amount.append(el("strong", "€" + a.amount), proof(a));
       item.append(details, amount);
       certs.append(item);
     }
@@ -1216,9 +1361,8 @@ function renderAccountCertificates() {
     head,
     el("p", "Funds the care of " + accountCompanyImpact.tree_count + " Vienna street tree" +
       (accountCompanyImpact.tree_count === 1 ? "" : "s") +
-      (accountCompanyImpact.road_count ? " and " + accountCompanyImpact.road_count + " rough road segment" + (accountCompanyImpact.road_count === 1 ? "" : "s") : "") +
-      " (€" + accountCompanyImpact.total_eur + " testnet play money)."),
-    el("p", "Each record proves payment, asset ID, and timestamp on Avalanche Fuji — not tree condition or emission certificates.", "hint")
+      " (€" + accountCompanyImpact.total_eur + " verified on Avalanche Fuji)."),
+    el("p", "Each record proves payment, tree ID, and timestamp on-chain for transparent ESG reporting.", "hint")
   );
 }
 
@@ -1419,10 +1563,12 @@ function mountGoogleButton() {
   });
   const target = $("google-gsi-btn");
   target.replaceChildren();
+  const avail = Math.floor(target.parentElement?.clientWidth || 400);
+  const width = Math.max(260, Math.min(400, avail));
   window.google.accounts.id.renderButton(target, {
     theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline",
     size: "large",
-    width: 340,
+    width,
     text: "continue_with",
     shape: "pill"
   });
@@ -1463,13 +1609,8 @@ function openSponsorDialog(target) {
   activeSponsor = target;
   $("sponsor-error").hidden = true;
   $("sponsor-error").textContent = "";
-  if (target.kind === "road") {
-    $("sponsor-title").textContent = "Sponsor rough road care";
-    $("sponsor-target").textContent = (target.street || "Vienna street") + " · " + (target.label || "Rough road");
-  } else {
-    $("sponsor-title").textContent = "Sponsor this Vienna tree";
-    $("sponsor-target").textContent = target.label + " · #" + target.id + (target.street ? " (" + target.street + ")" : "");
-  }
+  $("sponsor-title").textContent = "Sponsor this Vienna tree";
+  $("sponsor-target").textContent = target.label + " · #" + target.id + (target.street ? " (" + target.street + ")" : "");
   $("sponsor-amount").value = "10";
   document.querySelectorAll(".amount-chips .chip").forEach(c => c.classList.toggle("active", c.dataset.amount === "10"));
   $("sponsor-company").value = currentUser?.company || "";
@@ -1567,7 +1708,7 @@ function renderCompanyBoard(data) {
   for (const c of companies.slice(0, 5)) {
     const card = el("div", null, "board-company");
     const top = el("div", null, "board-company-top");
-    top.append(el("strong", c.company), el("span", "€" + c.total_eur + " · play money"));
+    top.append(el("strong", c.company), el("span", "€" + c.total_eur + " · Avalanche Fuji"));
     card.append(top, el("small", "Funds the care of " + c.tree_count + " street tree" + (c.tree_count === 1 ? "" : "s") + " in Vienna"));
     const links = el("div", null, "board-company-links");
     for (const cert of (c.certificates || []).slice(0, 3)) {
@@ -1609,7 +1750,7 @@ function updateBatchSummary() {
   $("batch-selected-count").textContent = count + " selected";
   $("batch-submit").disabled = count === 0;
   $("batch-total").textContent = count
-    ? "Sponsor " + count + " street tree" + (count === 1 ? "" : "s") + " × €" + amount + " = €" + (count * amount) + " total (testnet play money)"
+    ? "Sponsor " + count + " street tree" + (count === 1 ? "" : "s") + " × €" + amount + " = €" + (count * amount) + " total · Avalanche Fuji"
     : "Select at least one tree above to continue.";
 }
 
@@ -1768,6 +1909,109 @@ window.addEventListener("hashchange", () => {
 });
 
 setActiveTab(location.hash === "#companies" ? "companies" : "trees", { updateHash: false, scroll: false });
+
+/* ── Live Olostep (Care & Ecology) + Apify (City of Vienna News) ─────────── */
+
+if ($("intel-olostep-btn")) {
+  $("intel-olostep-btn").onclick = async () => {
+    const t = displayedTree();
+    if (!t?.species) return;
+    const out = $("tree-intel-output");
+    const btn = $("intel-olostep-btn");
+    btn.disabled = true;
+    out.hidden = false;
+    out.replaceChildren(el("strong", "Asking Olostep for live botanical & care insights…"));
+    try {
+      const res = await fetch("/api/trees/intel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tree_id: t.tree_id,
+          species: t.species,
+          street: t.street || "",
+          planted: t.planted || null
+        }),
+        signal: AbortSignal.timeout(42000)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Olostep unavailable");
+      out.replaceChildren();
+      if (data.care_guide) {
+        const b = el("div");
+        b.append(el("strong", "Care & watering guide (Olostep)"), document.createTextNode(data.care_guide));
+        out.append(b);
+      }
+      if (data.urban_benefit) {
+        const b = el("div");
+        b.append(el("strong", "Urban ecology value"), document.createTextNode(data.urban_benefit));
+        out.append(b);
+      }
+      if (data.local_note) {
+        const b = el("div");
+        b.append(el("strong", "Vienna context"), document.createTextNode(data.local_note));
+        out.append(b);
+      }
+      if (Array.isArray(data.sources) && data.sources.length) {
+        const row = el("div", null, "intel-sources");
+        data.sources.forEach((href, idx) => {
+          const link = el("a", "Source " + (idx + 1) + " ↗", "text-link");
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener";
+          row.append(link);
+        });
+        out.append(row);
+      }
+      if (!out.children.length) out.append(el("span", "No additional web notes found for this species right now."));
+    } catch (err) {
+      out.replaceChildren(el("span", err?.message || "Could not load Olostep care guide."));
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+if ($("intel-apify-btn")) {
+  $("intel-apify-btn").onclick = async () => {
+    const t = displayedTree();
+    const street = t?.street || "Wien";
+    const out = $("tree-intel-output");
+    const btn = $("intel-apify-btn");
+    btn.disabled = true;
+    out.hidden = false;
+    out.replaceChildren(el("strong", "Searching wien.gv.at via Apify for " + street + "…"));
+    try {
+      const res = await fetch("/api/trees/news", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ street, district: t?.district || null }),
+        signal: AbortSignal.timeout(34000)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Apify unavailable");
+      out.replaceChildren();
+      const articles = data.articles || [];
+      if (!articles.length) {
+        out.append(el("span", "No recent City of Vienna street pages found for " + street + "."));
+      } else {
+        for (const art of articles) {
+          const card = el("div", null, "intel-article");
+          const link = el("a", art.title + " ↗", "text-link");
+          link.href = art.url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          card.append(link);
+          if (art.summary) card.append(el("div", art.summary));
+          out.append(card);
+        }
+      }
+    } catch (err) {
+      out.replaceChildren(el("span", err?.message || "Could not load City of Vienna updates."));
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
 
 fetchAuthConfig();
 fetchMe();

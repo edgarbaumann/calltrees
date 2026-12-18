@@ -1,9 +1,14 @@
 {
+  "functions": {
+    "api/trees.js": {
+      "maxDuration": 45
+    }
+  },
   "rewrites": [
     { "source": "/", "destination": "/live.html" },
     { "source": "/api/auth/:action", "destination": "/api/auth?action=:action" },
     { "source": "/api/account/:action", "destination": "/api/account?action=:action" },
-    { "source": "/api/trees/suggest", "destination": "/api/trees?action=suggest" },
+    { "source": "/api/trees/:action", "destination": "/api/trees?action=:action" },
     { "source": "/api/companies/impact", "destination": "/api/trees?action=impact" }
   ]
 }

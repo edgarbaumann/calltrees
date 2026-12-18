@@ -23,6 +23,39 @@ module.exports = async (req, res) => {
       return;
     }
 
+    if (action === "profile" && (req.method === "PATCH" || req.method === "POST")) {
+      checkSameOrigin(req);
+      const body = await readJsonBody(req);
+      const params = { p_user_id: Number(user.id) };
+      const strFields = [
+        ["name", 60], ["company", 80], ["account_type", 20], ["preferred_language", 16],
+        ["vat_id", 32], ["billing_address", 200], ["billing_email", 254],
+        ["payment_method_type", 20], ["payment_label", 60], ["payment_expiry", 7],
+      ];
+      for (const [k, maxLen] of strFields) {
+        if (Object.prototype.hasOwnProperty.call(body, k)) {
+          params[`p_${k}`] = body[k] == null ? "" : String(body[k]).trim().slice(0, maxLen);
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(body, "payment_last4")) {
+        params.p_payment_last4 = String(body.payment_last4 || "").replace(/[^0-9A-Za-z]/g, "").slice(-4);
+      }
+      if (Object.prototype.hasOwnProperty.call(body, "wallet_address")) {
+        const w = String(body.wallet_address || "").trim();
+        if (w && !/^0x[0-9a-fA-F]{40}$/.test(w)) {
+          res.status(422).json({ detail: "Avalanche wallet address must be a valid 0x… 42-character address." });
+          return;
+        }
+        params.p_wallet_address = w;
+      }
+      if (Object.prototype.hasOwnProperty.call(body, "email_notifications")) {
+        params.p_email_notifications = Boolean(body.email_notifications);
+      }
+      const updated = await supabaseRpc("ct_update_user_profile", params);
+      res.status(200).json({ user: updated });
+      return;
+    }
+
     if (action === "certificates" && req.method === "GET") {
       const certs = await supabaseRpc("ct_list_user_certificates", {
         p_user_id: Number(user.id),

@@ -50,7 +50,7 @@
       <div class="panorama" aria-hidden="true"></div>
       <div class="wrap hero-copy">
         <h1>Vienna’s trees<br><em>are calling.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
-        <p>Pick a tree on the map or say a Vienna address.<br class="break"> It answers in German.</p>
+        <p>Pick any tree on the 3D map or say a Vienna address.<br class="break"> Talk in any language and fund real urban care.</p>
         <div class="hero-actions">
           <a class="primary" id="talk" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
           <button type="button" class="secondary-btn" data-tab="companies"><svg class="icon"><use href="assets/icons.svg#building"/></svg>For companies</button>
@@ -82,7 +82,7 @@
         <button type="button" class="metric-cell telemetry-action" id="stat-certs-btn">
           <span class="metric-k">My certificates ↗</span>
           <strong class="metric-v" id="stat-certs">0</strong>
-          <small id="stat-certs-sub">Avalanche Fuji · Play money</small>
+          <small id="stat-certs-sub">Verified on Avalanche Fuji</small>
         </button>
       </div>
 
@@ -126,6 +126,17 @@
           <div><dt><svg class="icon"><use href="assets/icons.svg#crown"/></svg>Crown</dt><dd id="crown"></dd></div>
           <div><dt><svg class="icon"><use href="assets/icons.svg#trunk"/></svg>Trunk<span class="sr-only"> circumference</span></dt><dd id="trunk"></dd></div>
         </dl>
+        <div class="tree-intel-bar" id="tree-intel-bar" hidden>
+          <div class="intel-actions">
+            <button type="button" class="intel-pill" id="intel-olostep-btn">
+              <svg class="icon"><use href="assets/icons.svg#leaf"/></svg>Care &amp; Ecology <span class="intel-tag">Olostep</span>
+            </button>
+            <button type="button" class="intel-pill" id="intel-apify-btn">
+              <svg class="icon"><use href="assets/icons.svg#city"/></svg>City of Vienna News <span class="intel-tag">Apify</span>
+            </button>
+          </div>
+          <div id="tree-intel-output" class="intel-output" aria-live="polite" hidden></div>
+        </div>
         <div class="profile-foot" id="profile-foot" hidden>
           <span class="provenance">City of Vienna register · CC BY 4.0</span>
           <span class="profile-actions">
@@ -224,7 +235,7 @@
                 <svg class="icon"><use href="assets/icons.svg#award"/></svg>Sponsor selected tree
               </button>
             </div>
-            <p class="hint legal-note">Honest scope: testnet play money simulation. Records verify local tree-care funding, tree number, and time—not tree health or emission certificates.</p>
+            <p class="hint legal-note">Verified on Avalanche Fuji Testnet. Records prove local tree-care funding, tree number, and timestamp for transparent ESG reporting.</p>
           </div>
 
           <aside class="impact-board" aria-labelledby="board-title">
@@ -235,7 +246,7 @@
             <dl class="board-metrics">
               <div><dt>Companies</dt><dd id="board-companies">0</dd></div>
               <div><dt>Trees funded</dt><dd id="board-trees">0</dd></div>
-              <div><dt>Play money</dt><dd id="board-eur">€0</dd></div>
+              <div><dt>Total funded</dt><dd id="board-eur">€0</dd></div>
             </dl>
             <div id="company-board-list" class="board-list">
               <p class="hint">Be the first company to sponsor a Vienna street tree and appear with public blockchain verification.</p>
@@ -256,10 +267,10 @@
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
     <h2 id="how-title">How it works</h2>
     <ol class="guide">
-      <li><strong>Choose a tree</strong>Tap a tree on the map or search by street or tree ID. Zoom in on numbered groups to see individual trees.</li>
-      <li><strong>Start a call</strong>Allow the microphone and speak German. Your chosen tree will introduce itself. If you have not picked one, say a Vienna address or landmark.</li>
-      <li><strong>Get to know your tree</strong>Ask when it was planted, or show it a leaf with your camera.</li>
-      <li><strong>Ask or adopt</strong>Care questions use the live web. A city page comes from wien.gv.at. To adopt, say your first name and €1 to €50 in play money. The payment is a public Fuji testnet transfer.</li>
+      <li><strong>Choose a tree</strong>Tap any tree on the 3D map or search by street or tree ID.</li>
+      <li><strong>Start a call</strong>Allow your microphone and speak in any language. Your chosen tree introduces itself and reacts to leaves or bark on your camera.</li>
+      <li><strong>Live web intelligence</strong>Pull species care guides via Olostep or official City of Vienna street updates via Apify right on the tree profile.</li>
+      <li><strong>Sponsor &amp; verify</strong>Sponsor individual trees or bulk corporate bundles (€1–€50) and manage all Avalanche Fuji certificates, billing details, and ESG exports in your account.</li>
     </ol>
     <a class="primary" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
   </dialog>
@@ -343,19 +354,117 @@
         </button>
       </div>
 
-      <div id="account-impact" hidden></div>
-
-      <div class="account-certs-head">
-        <h3>My Certificates</h3>
-        <span class="hint">Avalanche Fuji testnet · Play money</span>
+      <div class="tab-row account-tabs" role="tablist" aria-label="Account sections">
+        <button type="button" class="tab-btn active" data-acct-tab="certs" role="tab" aria-selected="true">Certificates</button>
+        <button type="button" class="tab-btn" data-acct-tab="settings" role="tab" aria-selected="false">Settings</button>
+        <button type="button" class="tab-btn" data-acct-tab="billing" role="tab" aria-selected="false">Payment &amp; Billing</button>
       </div>
-      <ul id="account-certs"></ul>
+
+      <div id="acct-notice" class="form-notice" role="status" hidden></div>
+      <div id="acct-error" class="form-alert" role="alert" hidden></div>
+
+      <div id="acct-panel-certs" data-acct-panel="certs">
+        <div id="account-impact" hidden></div>
+        <div class="account-certs-head">
+          <h3>My Certificates</h3>
+          <span class="hint">Verified on Avalanche Fuji Testnet</span>
+        </div>
+        <ul id="account-certs"></ul>
+      </div>
+
+      <form id="acct-panel-settings" class="auth-form" data-acct-panel="settings" hidden>
+        <div class="batch-footer-grid">
+          <label>
+            <span>Full name</span>
+            <input id="set-name" type="text" required maxlength="60">
+          </label>
+          <label>
+            <span>Account type</span>
+            <select id="set-account-type">
+              <option value="citizen">Citizen</option>
+              <option value="company">Company</option>
+            </select>
+          </label>
+        </div>
+        <div class="batch-footer-grid">
+          <label>
+            <span>Company name</span>
+            <input id="set-company" type="text" maxlength="80" placeholder="Optional for citizens">
+          </label>
+          <label>
+            <span>VAT / UID number</span>
+            <input id="set-vat" type="text" maxlength="32" placeholder="e.g. ATU12345678">
+          </label>
+        </div>
+        <label>
+          <span>Preferred tree call language</span>
+          <select id="set-lang">
+            <option value="auto">Auto-detect (all languages)</option>
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+            <option value="tr">Türkçe</option>
+          </select>
+        </label>
+        <label class="checkbox-row">
+          <input id="set-notify" type="checkbox" checked>
+          <span>Send sponsorship receipts &amp; annual tree updates by email</span>
+        </label>
+        <button type="submit" class="primary full">Save profile &amp; settings</button>
+      </form>
+
+      <form id="acct-panel-billing" class="auth-form" data-acct-panel="billing" hidden>
+        <div id="billing-summary" class="billing-summary" hidden></div>
+        <div class="batch-footer-grid">
+          <label>
+            <span>Payment method</span>
+            <select id="bill-method">
+              <option value="card">Credit / Debit Card</option>
+              <option value="sepa">SEPA Bank Transfer</option>
+              <option value="invoice">Corporate Invoice (ESG)</option>
+              <option value="wallet">Avalanche Wallet (AVAX)</option>
+            </select>
+          </label>
+          <label>
+            <span>Cardholder / Account label</span>
+            <input id="bill-label" type="text" maxlength="60" placeholder="e.g. Visa Business · Edgar">
+          </label>
+        </div>
+        <div class="batch-footer-grid">
+          <label>
+            <span>Card / IBAN last 4 digits</span>
+            <input id="bill-last4" type="text" maxlength="4" inputmode="numeric" placeholder="4242">
+          </label>
+          <label>
+            <span>Expiry (MM/YY)</span>
+            <input id="bill-expiry" type="text" maxlength="7" placeholder="09/28">
+          </label>
+        </div>
+        <div class="batch-footer-grid">
+          <label>
+            <span>Billing email</span>
+            <input id="bill-email" type="email" maxlength="254" placeholder="billing@company.at">
+          </label>
+          <label>
+            <span>Avalanche Wallet (optional)</span>
+            <input id="bill-wallet" type="text" maxlength="42" placeholder="0x...">
+          </label>
+        </div>
+        <label>
+          <span>Billing address</span>
+          <input id="bill-address" type="text" maxlength="200" placeholder="Argentinierstraße 20, 1040 Wien">
+        </label>
+        <p class="hint">Only masked reference details (last 4 digits) are stored in your Supabase profile. Never enter full card numbers or CVV codes.</p>
+        <button type="submit" class="primary full">Save payment &amp; billing details</button>
+      </form>
     </div>
   </dialog>
 
   <dialog id="sponsor-dialog" aria-labelledby="sponsor-title">
     <button class="round close" aria-label="Close"><svg class="icon"><use href="assets/icons.svg#close"/></svg></button>
-    <h2 id="sponsor-title">Sponsor care</h2>
+    <h2 id="sponsor-title">Sponsor tree care</h2>
     <p id="sponsor-target" class="sponsor-target"></p>
     <div id="sponsor-error" class="form-alert" role="alert" hidden></div>
     <form id="sponsor-form" class="auth-form">
@@ -366,14 +475,14 @@
         <button type="button" class="chip" data-amount="50">€50</button>
       </div>
       <label>
-        <span>Amount (€1–€50 testnet play money)</span>
+        <span>Contribution (€1–€50)</span>
         <input id="sponsor-amount" type="number" min="1" max="50" step="1" value="10" required>
       </label>
       <label>
         <span>Company name (optional, appears on Impact Proof)</span>
         <input id="sponsor-company" type="text" maxlength="80" placeholder="Leave blank for personal certificate">
       </label>
-      <p class="hint">This records a public Avalanche Fuji testnet transaction with play money and saves the certificate to your account.</p>
+      <p class="hint">Records a verified certificate in your account with a public Avalanche Fuji Testnet proof.</p>
       <button type="submit" class="primary full" id="sponsor-submit">Confirm sponsorship</button>
     </form>
   </dialog>

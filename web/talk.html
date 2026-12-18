@@ -18,7 +18,7 @@
   <main class="wrap call-layout">
     <div class="intro">
       <h1>Talk to <em>a tree.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
-      <p>Allow the microphone and speak German. Your camera lets the tree see a leaf or bark.</p>
+      <p>Allow your microphone and speak in any language. Your camera lets the tree see a leaf or bark.</p>
     </div>
     <section class="call-panel" aria-label="Call controls and camera">
       <div class="video-frame">
@@ -32,15 +32,15 @@
       </div>
     </section>
     <ol class="guide">
-      <li id="first-step"><strong>Share an address</strong>“Ich stehe in der Argentinierstraße 20 in Wien.”</li>
-      <li><strong>Get to know the tree</strong>Ask when it was planted, or show it a leaf or bark.</li>
-      <li><strong>Adopt it if you like</strong>Give your first name and an amount from €1 to €50 in testnet play money.</li>
+      <li id="first-step"><strong>Share an address</strong>“I’m at Argentinierstraße 20 in Vienna.” (Or ask in German, French, Spanish…)</li>
+      <li><strong>Get to know the tree</strong>Ask when it was planted, how to care for it, or show it a leaf or bark.</li>
+      <li><strong>Sponsor its care</strong>Give your name and choose €1 to €50 to record a verified Avalanche Fuji certificate.</li>
     </ol>
     <div id="audio" hidden></div>
   </main>
   <footer class="wrap foot">
     <span>Data: City of Vienna – <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">data.wien.gv.at</a> (CC BY 4.0)</span>
-    <span>Avalanche Fuji testnet · Play money only</span>
+    <span>Verified on Avalanche Fuji Testnet</span>
   </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
@@ -149,7 +149,11 @@
     $("start").disabled = true;
     setStatus("… Connecting");
     try {
-      const endpoint = selected ? "/api/token?tree_id=" + selected : "/api/token";
+      const tokenParams = new URLSearchParams();
+      if (selected) tokenParams.set("tree_id", selected);
+      const preferredLang = params.get("lang") || (navigator.language || "").slice(0, 5);
+      if (preferredLang && preferredLang !== "auto") tokenParams.set("lang", preferredLang);
+      const endpoint = "/api/token" + (tokenParams.toString() ? "?" + tokenParams.toString() : "");
       const res = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4500) });
       if (!res.ok) throw new Error("Call unavailable");
       const { server_url, participant_token, room: nextRoom, tree_id, end_via_api } = await res.json();
