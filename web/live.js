@@ -136,11 +136,29 @@ function species(raw = "") {
 const hasPoint = obj => Number.isFinite(obj?.lat) && Number.isFinite(obj?.lon);
 const lngLat = obj => [obj.lon, obj.lat];
 
-function renderTree(t) {
+// Curated real Vienna trees (verified from ogdwien:BAUMKATOGD / vienna-trees.json.gz)
+const FEATURED_TREES = {
+  5596: { tree_id: 5596, street: "Kärntner Ring", species: "Platanus x acerifolia (Ahornblättrige Platane)", district: 1, planted: 1867, trunk_cm: 385, height: "26-30 m", crown: ">21 m", lat: 48.201614, lon: 16.373492, demo: false },
+  39940: { tree_id: 39940, street: "Hauptallee", species: "Aesculus hippocastanum (Rosskastanie)", district: 2, planted: 1855, trunk_cm: 239, height: "16-20 m", crown: "7-9 m", lat: 48.20851, lon: 16.408484, demo: false },
+  313023: { tree_id: 313023, street: "Argentinierstraße", species: "Fraxinus ornus 'Obelisk' (Säulenblumenesche)", district: 4, planted: 2018, trunk_cm: 25, height: "0-5 m", crown: "0-3 m", lat: 48.195123, lon: 16.373031, demo: false },
+  303658: { tree_id: 303658, street: "Südportalstraße", species: "Ginkgo biloba 'Autumn Gold' (Fächerblattbaum)", district: 2, planted: 2013, trunk_cm: 49, height: "0-5 m", crown: "0-3 m", lat: 48.213227, lon: 16.407238, demo: false }
+};
+
+function syncSitePills() {
+  const activeId = selectedTree ? String(selectedTree.tree_id) : null;
+  document.querySelectorAll(".site-pill").forEach(btn => {
+    const isLive = btn.dataset.site === "live";
+    const active = isLive ? !activeId : btn.dataset.siteId === activeId;
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function renderTree(t, adoptions = state.adoptions || []) {
   $("tree-label").textContent = selectedTree ? "Selected tree" : t?.demo ? "Demo tree" : "Current tree";
   $("tree-id").textContent = t?.tree_id != null ? "#" + t.tree_id : "";
   $("metrics").hidden = !t;
   $("place").hidden = !t;
+  if ($("profile-foot")) $("profile-foot").hidden = !t;
   const sp = species(t?.species);
   const position = Object.hasOwn(specimens, sp.genus) && specimens[sp.genus];
   $("specimen").classList.toggle("botanical", !!position);
@@ -153,6 +171,12 @@ function renderTree(t) {
   $("open-map").href = hasPoint(t)
     ? "https://www.openstreetmap.org/?mlat=" + t.lat + "&mlon=" + t.lon + "#map=18/" + t.lat + "/" + t.lon
     : "https://www.openstreetmap.org/#map=13/48.2082/16.3738";
+  const tags = $("tree-tags");
+  if (tags) {
+    tags.replaceChildren();
+    tags.hidden = !t;
+  }
+  syncSitePills();
   if (!t) return;
   const location = [t.street || "Vienna"];
   if (t.district) location.push("District " + t.district);
@@ -162,6 +186,25 @@ function renderTree(t) {
   $("height").textContent = t.height || "—";
   $("crown").textContent = t.crown || "—";
   $("trunk").textContent = Number.isFinite(t.trunk_cm) ? t.trunk_cm + " cm" : "—";
+  if (tags) {
+    const distName = districts[Number(t.district)];
+    if (distName) tags.append(el("span", distName, "meta-tag"));
+    const yr = Number(t.planted);
+    if (yr > 1700 && yr <= new Date().getFullYear()) {
+      const age = new Date().getFullYear() - yr;
+      const ageText = age <= 4 ? "Young tree · 4-yr hand care" : age >= 100 ? "Historic · " + age + " yrs" : age + " years old";
+      tags.append(el("span", ageText, "meta-tag"));
+    }
+    const matched = (adoptions || []).filter(a => a.kind !== "pothole" && Number(a.tree_id) === Number(t.tree_id));
+    if (matched.length) {
+      const sum = matched.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+      const badge = el("button", "Adopted · €" + +sum.toFixed(2), "meta-tag meta-adopted");
+      badge.type = "button";
+      badge.onclick = () => $("certificates").showModal();
+      tags.append(badge);
+    }
+    tags.hidden = !tags.children.length;
+  }
 }
 
 function proof(a) {
@@ -232,6 +275,13 @@ function renderCertificates(list) {
 
   const inlineCerts = $("inline-certs");
   const summary = $("inline-certs-summary");
+  const statCerts = $("stat-certs");
+  const statCertsSub = $("stat-certs-sub");
+  if (statCerts) {
+    const total = list.reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+    statCerts.textContent = list.length ? list.length + " · €" + +total.toFixed(2) : "0";
+    if (statCertsSub) statCertsSub.textContent = list.length ? "Avalanche Fuji · Play money" : "Adopt a tree during a call";
+  }
   if (inlineCerts) {
     inlineCerts.replaceChildren();
     if (summary) {
@@ -792,6 +842,7 @@ function bootTreeWorker() {
       if (data.type === "unavailable") return unavailable();
       if (data.type === "ready") {
         indexReady = true;
+        if (data.total && $("stat-indexed")) $("stat-indexed").textContent = data.total.toLocaleString("en-GB");
         if (map && mapReady) {
           drawMap();
           queryMap();
@@ -838,6 +889,16 @@ function startExplorer() {
       padding: 20, pitch: is3D ? 36 : 0, bearing: 0, duration: reduce ? 0 : 700
     });
   };
+  document.querySelectorAll(".site-pill").forEach(btn => {
+    btn.onclick = () => {
+      if (btn.dataset.site === "live") {
+        selectTree(null);
+      } else {
+        const tree = FEATURED_TREES[Number(btn.dataset.siteId)];
+        if (tree) selectTree(tree, true);
+      }
+    };
+  });
   bootTreeWorker();
 }
 
@@ -1136,7 +1197,7 @@ async function refresh() {
     const snapshot = JSON.stringify(data);
     if (snapshot !== previous) {
       const items = data.adoptions || [];
-      renderTree(selectedTree || data.current_tree);
+      renderTree(selectedTree || data.current_tree, items);
       renderCertificates(items);
       renderLog(data.current_tree, items, data.current_pothole);
       if (!previous || JSON.stringify(data.current_pothole) !== JSON.stringify(state.current_pothole)) {

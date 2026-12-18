@@ -67,6 +67,50 @@
       </a>
     </section>
 
+    <section class="wrap restor-bar" aria-label="Vienna urban canopy overview">
+      <div class="telemetry">
+        <div class="metric-cell">
+          <span class="metric-k">Open register</span>
+          <strong class="metric-v" id="stat-indexed">230,330</strong>
+          <small>Selectable trees · BAUMKATOGD</small>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-k">City canopy</span>
+          <strong class="metric-v">393,000+</strong>
+          <small>Documented Vienna city trees</small>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-k">Summer care</span>
+          <strong class="metric-v">~400,000 L</strong>
+          <small>Watered per day · 4 yrs hand care</small>
+        </div>
+        <button type="button" class="metric-cell telemetry-action" data-open="certificates">
+          <span class="metric-k">Fuji proofs ↗</span>
+          <strong class="metric-v" id="stat-certs">0</strong>
+          <small id="stat-certs-sub">Avalanche Fuji · Play money</small>
+        </button>
+      </div>
+
+      <div class="site-ribbon" role="group" aria-label="Explore notable Vienna trees">
+        <span class="ribbon-label">Explore sites</span>
+        <button type="button" class="site-pill" data-site="live" aria-pressed="true">
+          <span class="pill-dot"></span>Live call tree
+        </button>
+        <button type="button" class="site-pill" data-site-id="5596" aria-pressed="false">
+          <strong>Kärntner Ring</strong><span>Plane · 1867</span>
+        </button>
+        <button type="button" class="site-pill" data-site-id="39940" aria-pressed="false">
+          <strong>Hauptallee</strong><span>Chestnut · 1855</span>
+        </button>
+        <button type="button" class="site-pill" data-site-id="313023" aria-pressed="false">
+          <strong>Argentinierstraße</strong><span>Ash · 2018</span>
+        </button>
+        <button type="button" class="site-pill" data-site-id="303658" aria-pressed="false">
+          <strong>Südportalstraße</strong><span>Ginkgo · 2013</span>
+        </button>
+      </div>
+    </section>
+
     <div class="wrap explorer" id="explore">
       <article class="profile" aria-labelledby="name">
         <div class="identity">
@@ -79,6 +123,7 @@
             <svg class="icon"><use href="assets/icons.svg#pin"/></svg>
             <a id="open-map" target="_blank" rel="noopener" title="Open in OpenStreetMap"><span id="street"></span> <svg class="icon"><use href="assets/icons.svg#out"/></svg></a>
           </div>
+          <div class="tree-tags" id="tree-tags" hidden></div>
         </div>
         <dl id="metrics" hidden>
           <div><dt><svg class="icon"><use href="assets/icons.svg#planted"/></svg>Planted</dt><dd id="planted"></dd></div>
@@ -86,6 +131,10 @@
           <div><dt><svg class="icon"><use href="assets/icons.svg#crown"/></svg>Crown</dt><dd id="crown"></dd></div>
           <div><dt><svg class="icon"><use href="assets/icons.svg#trunk"/></svg>Trunk<span class="sr-only"> circumference</span></dt><dd id="trunk"></dd></div>
         </dl>
+        <div class="profile-foot" id="profile-foot" hidden>
+          <span class="provenance">City of Vienna register · CC BY 4.0</span>
+          <a class="profile-call" href="talk.html"><svg class="icon"><use href="assets/icons.svg#phone"/></svg><span data-call-label>Talk to a tree</span></a>
+        </div>
       </article>
       <div id="map-holder">
         <section class="map-stage" aria-label="Tree map">

@@ -113,11 +113,66 @@ h1 em { font-weight: 480; color: var(--green) }
 .voice span:last-child { height: 17% }
 @keyframes speak { 0%, 40%, 80% { scale: 1 1 } 25%, 65%, 100% { scale: 1 .5 } }
 
+/* Restor-inspired ecosystem telemetry strip & curated Vienna site cards */
+.restor-bar { padding-top: clamp(20px, 2vw, 30px); display: flex; flex-direction: column; gap: 14px }
+.telemetry {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line); background: var(--surface); border-radius: var(--round);
+  box-shadow: var(--lift); overflow: hidden;
+}
+[data-theme=dark] .telemetry { box-shadow: 0 2px 10px #06120c45, inset 0 1px 0 #ffffff0a }
+.metric-cell {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 15px clamp(16px, 1.8vw, 24px); border-left: 1px solid var(--line); text-align: left;
+}
+.metric-cell:first-child { border-left: 0 }
+.metric-k {
+  font-size: 11px; font-weight: 740; text-transform: uppercase; letter-spacing: .12em;
+  color: var(--green); line-height: 1.2;
+}
+.metric-v {
+  font-family: var(--serif); font-size: clamp(22px, 1.85vw, 30px); font-weight: 540;
+  color: var(--ink); letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.metric-cell small { font-size: 12px; color: var(--muted); line-height: 1.3 }
+.telemetry-action { transition: background .18s }
+.telemetry-action:hover { background: var(--tint) }
+
+.site-ribbon {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.ribbon-label {
+  font-size: 11px; font-weight: 740; text-transform: uppercase; letter-spacing: .13em;
+  color: var(--muted); margin-right: 4px; white-space: nowrap;
+}
+.site-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--body);
+  font-size: 13.5px; font-weight: 560; line-height: 1.1; white-space: nowrap;
+  box-shadow: 0 1px 3px #172f1e08;
+  transition: background .18s, border-color .18s, color .18s, transform .18s, box-shadow .18s;
+}
+.site-pill strong { color: var(--ink); font-weight: 680 }
+.site-pill span { color: var(--muted); font-size: 12.5px }
+.site-pill .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: #2b9859; flex: none }
+.site-pill:hover {
+  border-color: var(--green); transform: translateY(-1px);
+  box-shadow: 0 4px 12px #172f1e12;
+}
+.site-pill[aria-pressed="true"] {
+  background: var(--green); border-color: var(--green); color: var(--paper);
+}
+.site-pill[aria-pressed="true"] strong { color: var(--paper) }
+.site-pill[aria-pressed="true"] span { color: var(--paper); opacity: .82 }
+.site-pill[aria-pressed="true"] .pill-dot { background: #a7f3c6 }
+[data-theme=dark] .site-pill[aria-pressed="true"] .pill-dot { background: #142f24 }
+
 /* Tree profile */
-.explorer { display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: var(--gap); padding-top: clamp(25px, 2.35vw, 40px) }
+.explorer { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--gap); padding-top: clamp(16px, 1.5vw, 22px) }
 .profile, .map-stage, #stage-cert, .proof-card { border: 1px solid var(--line); background: var(--surface); border-radius: var(--round); box-shadow: var(--lift); position: relative; overflow: hidden }
 [data-theme=dark] .profile, [data-theme=dark] .map-stage, [data-theme=dark] .proof-card { box-shadow: 0 2px 10px #06120c45, inset 0 1px 0 #ffffff0a }
-.profile { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; min-height: 315px; padding: clamp(24px, 2.2vw, 38px) clamp(24px, 2.4vw, 42px) clamp(22px, 1.85vw, 32px) }
+.profile { container-type: inline-size; display: flex; flex-direction: column; justify-content: center; min-height: 390px; padding: clamp(24px, 2.2vw, 36px) clamp(24px, 2.4vw, 40px) clamp(20px, 1.7vw, 28px) }
 .identity { position: relative; z-index: 1; overflow-wrap: anywhere }
 .eyebrow { gap: 8px; color: var(--green); font-size: 12px; font-weight: 760; line-height: 1.25; text-transform: uppercase; letter-spacing: .13em }
 .eyebrow .icon { width: 19px; height: 19px; stroke-width: 2 }
@@ -128,8 +183,31 @@ h1 em { font-weight: 480; color: var(--green) }
 #latin, #german, #name { max-width: 62% }
 #latin { font: italic 400 clamp(18px, 1.34vw, 22px)/1.44 var(--serif); color: var(--body); letter-spacing: -.01em }
 #german { color: var(--muted); font-size: 15px; margin-top: 2px }
-.place { gap: 7px; color: var(--body); font-weight: 550; font-size: 15px; margin-top: 19px; letter-spacing: -.01em }
+.place { gap: 7px; color: var(--body); font-weight: 550; font-size: 15px; margin-top: 17px; letter-spacing: -.01em }
 .place .icon { width: 18px; height: 18px; color: var(--green); stroke-width: 2 }
+.tree-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px }
+.meta-tag {
+  display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 620; line-height: 1.25;
+  background: var(--tint); color: var(--green); border: 1px solid transparent;
+}
+.meta-adopted {
+  background: #f7ecd2; color: #7a460b; border-color: #e4c686;
+}
+.meta-adopted:hover { background: #efdfb7 }
+[data-theme=dark] .meta-adopted { background: #3b2d17; color: #f6cf83; border-color: #6b5023 }
+[data-theme=dark] .meta-adopted:hover { background: #4a391d }
+.profile-foot {
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.provenance { font-size: 12px; color: var(--muted) }
+.profile-call {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border-radius: 999px;
+  background: var(--tint); color: var(--green); font-size: 13.5px; font-weight: 680;
+}
+.profile-call .icon { width: 15px; height: 15px }
+.profile-call:hover { background: var(--green); color: var(--paper) }
 #specimen { position: absolute; top: 0; right: 3%; height: min(30cqi, 80%); aspect-ratio: 1; background: url(assets/tree.svg) center/contain no-repeat; opacity: .18; pointer-events: none }
 #specimen.botanical { top: -10px; right: -2%; height: min(38cqi, calc(100% - 17px)); background: url(assets/botany.webp) 0 0 / 300% 200% no-repeat; opacity: 1 }
 #metrics { border-top: 1px solid var(--line); padding-top: 21px; margin-top: 23px; display: grid; grid-template-columns: repeat(4,1fr) }
@@ -242,7 +320,7 @@ dialog p { margin-block: 10px }
 .card-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
 
 /* The projector view prioritizes the selected tree and latest certificate. */
-.stage :is(nav,.tools,.hero,#stage-link,.map-button,#legend,.live-proof) { display: none }
+.stage :is(nav,.tools,.hero,#stage-link,.map-button,#legend,.live-proof,.restor-bar,.profile-foot) { display: none }
 .stage main { display: grid; min-height: calc(100dvh - clamp(74px, 5.55vw, 90px) - 70px) }
 .stage .wrap { width: 94% }
 .stage .explorer { grid-template-columns: 1.05fr 1fr; grid-template-rows: 1fr auto; padding-top: 2.5vh }
@@ -321,8 +399,11 @@ dialog p { margin-block: 10px }
   .panorama { width: 65%; background-size: cover; background-position: 70% center }
   .voice { width: 72px; gap: 3px; right: 8% }
   .voice span { width: 3px }
+  .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .metric-cell:nth-child(3) { border-left: 0 }
+  .metric-cell:nth-child(n+3) { border-top: 1px solid var(--line) }
   .explorer, .live-proof { grid-template-columns: minmax(0,1fr) }
-  #map-holder { min-height: 340px; height: 40vh }
+  #map-holder { min-height: 360px; height: 42vh }
   .profile { padding: 26px 30px }
   #metrics > div { padding-left: 22px }
   .place { font-size: 15px }
@@ -370,7 +451,13 @@ dialog p { margin-block: 10px }
   .hero-actions { gap: 19px }
   .hero-actions .primary { gap: 8px; padding-inline: 19px }
   .how { font-size: 14px; gap: 6px }
-  .explorer { padding-top: 17px }
+  .restor-bar { padding-top: 14px; gap: 11px }
+  .metric-cell { padding: 12px 14px }
+  .metric-v { font-size: 21px }
+  .site-ribbon { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none }
+  .site-ribbon::-webkit-scrollbar { display: none }
+  .site-pill { flex: none; padding: 7px 12px; font-size: 12.5px }
+  .explorer { padding-top: 12px }
   .profile { padding: 22px 19px 19px; min-height: 275px }
   .proof-card { padding: 20px 18px 18px }
   .card-head { flex-direction: column; align-items: flex-start; gap: 8px }

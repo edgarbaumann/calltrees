@@ -6,7 +6,7 @@ Redesign Call a Tree locally as an illustrated Vienna field guide with one clear
 
 Make every registered tree in Vienna selectable on the local map, including distant trees. Group dense locations, add street and ID search, keep the selected profile during live updates, and verify mouse, trackpad and touch zoom in both map sizes.
 
-Polish live.html, talk.html, style.css, talk.css and tree-map.css with dark-mode map overlays and finder styling, talk-page dark-mode button contrast and German voice copy, and an inline live Fuji certificates & autonomous agent proof band below the explorer.
+Polish live.html, talk.html, style.css, talk.css and tree-map.css with dark-mode map overlays and finder styling, talk-page dark-mode button contrast and German voice copy, an inline live Fuji certificates & autonomous agent proof band, and a Restor-inspired ecosystem telemetry bar, curated Vienna 3D site-jump pills, and tree provenance/adoption metadata tags.
 
 <details>
 <summary>Illustration prompts · built-in ImageGen</summary>
