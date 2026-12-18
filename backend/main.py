@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from backend import auth, potholes, trees
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)
 ADOPTIONS_FILE = Path(os.getenv("ADOPTIONS_FILE") or Path(__file__).resolve().parent / "adoptions.json")  # gitignored
 CRYPTO_TIMEOUT_S = 60  # background limit for one testnet transaction
 TOKENS_PER_HOUR = 60  # LiveKit tokens per hour for the whole team (the tunnel link is public)
@@ -111,6 +111,7 @@ class FindTreeIn(BaseModel):
     address: str | None = None
     lat: float | None = None
     lon: float | None = None
+    strict: bool = False
 
 
 class AdoptIn(BaseModel):
@@ -138,9 +139,11 @@ async def find_tree(body: FindTreeIn, request: Request) -> dict:
     if body.tree_id is not None:
         tree = _selected_tree(body.tree_id)
     else:
-        tree = await trees.find_tree(body.address, body.lat, body.lon)
-    STATE["current_tree"] = tree
+        tree = await trees.find_tree(
+            body.address, body.lat, body.lon, allow_demo_fallback=not body.strict
+        )
     if tree.get("tree_id"):
+        STATE["current_tree"] = tree
         TREES_SEEN[tree["tree_id"]] = tree
     return tree
 
@@ -253,7 +256,13 @@ async def _send_to_chain(entry: dict, sponsor_label: str) -> None:
     if tx_url:
         async with STATE_LOCK:
             entry["tx_url"] = str(tx_url)
-            await _save_adoptions()
+            if not auth.using_supabase():
+                await _save_adoptions()
+        if auth.using_supabase() and entry.get("certificate_id"):
+            try:
+                await asyncio.to_thread(auth.update_certificate_tx_supabase, int(entry["certificate_id"]), str(tx_url))
+            except Exception as exc:
+                print(f"adopt #{entry['certificate_id']}: supabase tx update skipped ({_safe_error(exc)})")
         print(f"adopt #{entry['certificate_id']}: on the testnet")
 
 
@@ -327,6 +336,34 @@ class BatchPotholesIn(BaseModel):
     pothole_ids: list[int] = Field(min_length=1, max_length=20)
     amount_per_road: float = Field(default=10, ge=1, le=50, allow_inf_nan=False)
     company: str | None = Field(default=None, max_length=80)
+
+
+class ProfileUpdateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=60)
+    company: str | None = Field(default=None, max_length=80)
+    account_type: str | None = Field(default=None, max_length=20)
+    preferred_language: str | None = Field(default=None, max_length=16)
+    vat_id: str | None = Field(default=None, max_length=32)
+    billing_address: str | None = Field(default=None, max_length=200)
+    billing_email: str | None = Field(default=None, max_length=254)
+    payment_method_type: str | None = Field(default=None, max_length=20)
+    payment_label: str | None = Field(default=None, max_length=60)
+    payment_last4: str | None = Field(default=None, max_length=16)
+    payment_expiry: str | None = Field(default=None, max_length=7)
+    wallet_address: str | None = Field(default=None, max_length=64)
+    email_notifications: bool | None = None
+
+
+class TreeIntelIn(BaseModel):
+    tree_id: int | None = Field(default=None, ge=1)
+    species: str = Field(min_length=1, max_length=160)
+    street: str | None = Field(default=None, max_length=120)
+    planted: int | None = None
+
+
+class TreeNewsIn(BaseModel):
+    street: str = Field(min_length=1, max_length=120)
+    district: int | None = None
 
 
 GCP_PROJECT_HINT = "finanz-508911"
@@ -627,15 +664,11 @@ async def account_adopt_batch(body: BatchAdoptIn, request: Request) -> dict:
     sponsor = user["name"]
     sponsor_label = f"{sponsor} ({company})" if company else sponsor
     batch_id = f"batch-{uuid.uuid4().hex[:8]}"
-    created: list[dict] = []
-    async with STATE_LOCK:
-        base_id = len(STATE["adoptions"])
-        now_hm = datetime.now().strftime("%H:%M")
-        for idx, tree in enumerate(resolved, start=1):
-            entry = {
-                "certificate_id": base_id + idx,
-                "batch_id": batch_id,
-                "user_id": user["id"],
+    now_hm = datetime.now().strftime("%H:%M")
+    if auth.using_supabase():
+        payload_items = [
+            {
+                "kind": "tree",
                 "tree_id": int(tree["tree_id"]),
                 "species": tree.get("species"),
                 "street": tree.get("street"),
@@ -647,11 +680,36 @@ async def account_adopt_batch(body: BatchAdoptIn, request: Request) -> dict:
                 "tx_url": None,
                 "time": now_hm,
             }
-            STATE["adoptions"].append(entry)
-            created.append(entry)
-        if not await _save_adoptions():
-            del STATE["adoptions"][base_id:]
-            raise HTTPException(503, "Certificates could not be saved.")
+            for tree in resolved
+        ]
+        created = await asyncio.to_thread(auth.create_certificates_supabase, int(user["id"]), batch_id, payload_items)
+        async with STATE_LOCK:
+            STATE["adoptions"].extend(created)
+    else:
+        created = []
+        async with STATE_LOCK:
+            base_id = len(STATE["adoptions"])
+            for idx, tree in enumerate(resolved, start=1):
+                entry = {
+                    "certificate_id": base_id + idx,
+                    "batch_id": batch_id,
+                    "user_id": user["id"],
+                    "tree_id": int(tree["tree_id"]),
+                    "species": tree.get("species"),
+                    "street": tree.get("street"),
+                    "lat": tree.get("lat"),
+                    "lon": tree.get("lon"),
+                    "sponsor": sponsor,
+                    "company": company,
+                    "amount": body.amount_per_tree,
+                    "tx_url": None,
+                    "time": now_hm,
+                }
+                STATE["adoptions"].append(entry)
+                created.append(entry)
+            if not await _save_adoptions():
+                del STATE["adoptions"][base_id:]
+                raise HTTPException(503, "Certificates could not be saved.")
     for entry in created:
         task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
         BACKGROUND.add(task)
@@ -723,13 +781,146 @@ async def account_fix_potholes_batch(body: BatchPotholesIn, request: Request) ->
     }
 
 
+@app.api_route("/api/account/profile", methods=["PATCH", "POST"])
+async def account_profile_update(body: ProfileUpdateIn, request: Request, response: Response) -> dict:
+    _check_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    user = await _require_user(request)
+    payload = body.model_dump(exclude_unset=True)
+    try:
+        updated = await asyncio.to_thread(auth.update_user_profile, int(user["id"]), payload)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if not updated:
+        raise HTTPException(404, "Account not found.")
+    return {"user": updated}
+
+
+@app.post("/api/trees/intel")
+async def tree_intel_olostep(body: TreeIntelIn) -> dict:
+    """Live botanical care, ecological value & local context powered by Olostep Answers API."""
+    key = (os.getenv("OLOSTEP_API_KEY") or "").strip()
+    if not key:
+        raise HTTPException(503, "Olostep is not configured (OLOSTEP_API_KEY missing).")
+    street_part = f" on {body.street} in Vienna" if body.street else " in Vienna"
+    year_part = f", planted in {body.planted}" if body.planted else ""
+    task = (
+        f"Provide concise, factual urban forestry insights for the street tree species "
+        f"'{body.species}'{street_part}{year_part}. "
+        f"Return: (1) care_guide: seasonal watering and maintenance needs in Central Europe in 2 short sentences; "
+        f"(2) urban_benefit: shade, heat resilience, and biodiversity value in 2 short sentences; "
+        f"(3) local_note: one interesting botanical or Vienna context fact in 1 short sentence."
+    )
+    payload = {
+        "task": task[:650],
+        "json_format": {
+            "care_guide": "",
+            "urban_benefit": "",
+            "local_note": "",
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=38.0) as client:
+            resp = await client.post(
+                "https://api.olostep.com/v1/answers",
+                json=payload,
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        result = data.get("result") or {}
+        raw_json = result.get("json_content") or "{}"
+        parsed = json.loads(raw_json) if isinstance(raw_json, str) else raw_json
+        sources = [str(s) for s in (result.get("sources") or []) if isinstance(s, str) and s.startswith("http")][:3]
+        return {
+            "provider": "Olostep",
+            "care_guide": str(parsed.get("care_guide") or "").strip()[:500],
+            "urban_benefit": str(parsed.get("urban_benefit") or "").strip()[:500],
+            "local_note": str(parsed.get("local_note") or "").strip()[:350],
+            "sources": sources,
+        }
+    except Exception as exc:
+        raise HTTPException(502, f"Olostep lookup failed ({type(exc).__name__}).") from None
+
+
+@app.post("/api/trees/news")
+async def tree_city_news_apify(body: TreeNewsIn) -> dict:
+    """Live City of Vienna (wien.gv.at) street & greening updates via Apify with Olostep fallback."""
+    token = (os.getenv("APIFY_TOKEN") or "").strip()
+    olostep_key = (os.getenv("OLOSTEP_API_KEY") or "").strip()
+    street = body.street.strip()
+    articles: list[dict] = []
+    provider = "Apify"
+
+    if token:
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                resp = await client.get(
+                    "https://rag-web-browser.apify.actor/search",
+                    params={
+                        "query": f"site:wien.gv.at {street} Wien",
+                        "maxResults": 2,
+                        "scrapingTool": "raw-http",
+                        "requestTimeoutSecs": 10,
+                    },
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                resp.raise_for_status()
+                data = resp.json()
+            for item in (data if isinstance(data, list) else [])[:3]:
+                if not isinstance(item, dict):
+                    continue
+                meta = item.get("metadata") or {}
+                search = item.get("searchResult") or {}
+                title = str(meta.get("title") or search.get("title") or "").strip()
+                url = str(meta.get("url") or search.get("url") or "").strip()
+                desc = re.sub(r"\s+", " ", str(search.get("description") or item.get("markdown") or "").strip())[:240]
+                if title and url.startswith("http"):
+                    articles.append({"title": title[:140], "summary": desc, "url": url[:260]})
+        except Exception:
+            articles = []
+
+    if not articles and olostep_key:
+        provider = "Olostep"
+        try:
+            async with httpx.AsyncClient(timeout=35.0) as client:
+                resp = await client.post(
+                    "https://api.olostep.com/v1/answers",
+                    json={
+                        "task": f"Find up to 2 official City of Vienna (wien.gv.at) updates or pages about {street} in Vienna, greening, trees, or street projects. Return short title, summary, and url.",
+                        "json_format": {"title": "", "summary": "", "url": ""},
+                    },
+                    headers={"Authorization": f"Bearer {olostep_key}", "Content-Type": "application/json"},
+                )
+                resp.raise_for_status()
+                data = resp.json()
+            res_obj = data.get("result") or {}
+            raw = res_obj.get("json_content") or "{}"
+            parsed = json.loads(raw) if isinstance(raw, str) else raw
+            sources = [str(s) for s in (res_obj.get("sources") or []) if isinstance(s, str) and s.startswith("http")]
+            title = str(parsed.get("title") or f"City of Vienna · {street}").strip()
+            summary = str(parsed.get("summary") or "").strip()
+            url = str(parsed.get("url") or (sources[0] if sources else "https://www.wien.gv.at/umwelt/stadtbaeume")).strip()
+            if summary or url.startswith("http"):
+                articles.append({"title": title[:140], "summary": summary[:260], "url": url[:260]})
+        except Exception as exc:
+            raise HTTPException(502, f"City news lookup failed ({type(exc).__name__}).") from None
+
+    if not token and not olostep_key:
+        raise HTTPException(503, "Neither APIFY_TOKEN nor OLOSTEP_API_KEY is configured.")
+    return {"provider": provider, "street": street, "articles": articles}
+
+
 @app.get("/api/account/certificates")
 async def account_certificates(request: Request, response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     user = await _require_user(request)
-    async with STATE_LOCK:
-        mine = [dict(a) for a in STATE["adoptions"] if _owns_certificate(a, user)]
-    mine.reverse()
+    if auth.using_supabase():
+        mine = await asyncio.to_thread(auth.list_user_certificates_supabase, user)
+    else:
+        async with STATE_LOCK:
+            mine = [dict(a) for a in STATE["adoptions"] if _owns_certificate(a, user)]
+        mine.reverse()
     company_summaries = _summarize_companies(mine, user.get("company")) if user.get("company") else _summarize_companies(mine)
     return {
         "user": user,
@@ -749,23 +940,50 @@ async def account_adopt(body: AccountAdoptIn, request: Request) -> dict:
     company = (body.company or user.get("company") or "").strip() or None
     sponsor = user["name"]
     sponsor_label = f"{sponsor} ({company})" if company else sponsor
-    async with STATE_LOCK:
-        certificate_id = len(STATE["adoptions"]) + 1
-        entry = {
-            "certificate_id": certificate_id,
-            "user_id": user["id"],
-            "tree_id": body.tree_id,
-            "species": tree.get("species"),
-            "street": tree.get("street"),
-            "lat": tree.get("lat"),
-            "lon": tree.get("lon"),
-            "sponsor": sponsor,
-            "company": company,
-            "amount": body.amount,
-            "tx_url": None,
-            "time": datetime.now().strftime("%H:%M"),
-        }
-        await _record_certificate(entry)
+    now_hm = datetime.now().strftime("%H:%M")
+    if auth.using_supabase():
+        created = await asyncio.to_thread(
+            auth.create_certificates_supabase,
+            int(user["id"]),
+            None,
+            [
+                {
+                    "kind": "tree",
+                    "tree_id": body.tree_id,
+                    "species": tree.get("species"),
+                    "street": tree.get("street"),
+                    "lat": tree.get("lat"),
+                    "lon": tree.get("lon"),
+                    "sponsor": sponsor,
+                    "company": company,
+                    "amount": body.amount,
+                    "tx_url": None,
+                    "time": now_hm,
+                }
+            ],
+        )
+        entry = created[0]
+        certificate_id = entry["certificate_id"]
+        async with STATE_LOCK:
+            STATE["adoptions"].append(entry)
+    else:
+        async with STATE_LOCK:
+            certificate_id = len(STATE["adoptions"]) + 1
+            entry = {
+                "certificate_id": certificate_id,
+                "user_id": user["id"],
+                "tree_id": body.tree_id,
+                "species": tree.get("species"),
+                "street": tree.get("street"),
+                "lat": tree.get("lat"),
+                "lon": tree.get("lon"),
+                "sponsor": sponsor,
+                "company": company,
+                "amount": body.amount,
+                "tx_url": None,
+                "time": now_hm,
+            }
+            await _record_certificate(entry)
     task = asyncio.create_task(_send_to_chain(entry, sponsor_label))
     BACKGROUND.add(task)
     task.add_done_callback(BACKGROUND.discard)
@@ -811,8 +1029,14 @@ async def account_fix_pothole(body: AccountRoadIn, request: Request) -> dict:
 
 @app.get("/api/companies/impact")
 async def companies_impact() -> dict:
-    async with STATE_LOCK:
-        adoptions = list(STATE["adoptions"])
+    if auth.using_supabase():
+        try:
+            adoptions = await asyncio.to_thread(auth.list_all_certificates_supabase)
+        except Exception:
+            adoptions = []
+    else:
+        async with STATE_LOCK:
+            adoptions = list(STATE["adoptions"])
     companies = _summarize_companies(adoptions)
     return {
         "companies": companies,
@@ -823,12 +1047,26 @@ async def companies_impact() -> dict:
 
 
 @app.get("/api/state")
-def state() -> dict:
+async def state() -> dict:
+    if auth.using_supabase():
+        try:
+            adoptions = await asyncio.to_thread(auth.list_all_certificates_supabase)
+            return {
+                "current_tree": STATE["current_tree"],
+                "current_pothole": None,
+                "adoptions": adoptions,
+            }
+        except Exception:
+            pass
     return STATE
 
 
 @app.get("/api/token")
-def token(response: Response, tree_id: int | None = Query(None, ge=1, le=9_999_999_999)) -> dict:
+def token(
+    response: Response,
+    tree_id: int | None = Query(None, ge=1, le=9_999_999_999),
+    lang: str | None = Query(None, max_length=16),
+) -> dict:
     """LiveKit access for web/talk.html: a fresh room per visit; the agent joins automatically
     (agent_name is empty in backend/agent.py). Needs LIVEKIT_* in .env.
     Limited to TOKENS_PER_HOUR, because every token can start a paid Percept-1 session."""
@@ -854,10 +1092,16 @@ def token(response: Response, tree_id: int | None = Query(None, ge=1, le=9_999_9
         .with_grants(api.VideoGrants(room_join=True, room=room, can_publish=True, can_subscribe=True))
         .with_ttl(timedelta(hours=1))
     )
+    attrs = {}
     result = {"server_url": url, "room": room}
     if tree_id is not None:
-        access.with_attributes({"tree_id": str(tree_id)})
+        attrs["tree_id"] = str(tree_id)
         result["tree_id"] = tree_id
+    clean_lang = (lang or "").strip()
+    if clean_lang and re.match(r"^[a-zA-Z-]{2,12}$", clean_lang):
+        attrs["lang"] = clean_lang
+    if attrs:
+        access.with_attributes(attrs)
     result["participant_token"] = access.to_jwt()
     return result
 

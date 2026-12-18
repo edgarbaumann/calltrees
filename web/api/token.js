@@ -4,14 +4,17 @@ function b64url(value) {
   return Buffer.from(value).toString("base64url");
 }
 
-function livekitToken(apiKey, apiSecret, identity, room, treeId) {
+function livekitToken(apiKey, apiSecret, identity, room, treeId, lang) {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const attrs = {};
+  if (treeId) attrs.tree_id = treeId;
+  if (lang) attrs.lang = lang;
   const payload = b64url(JSON.stringify({
     iss: apiKey,
     sub: identity,
     name: "Visitor",
-    ...(treeId && { attributes: { tree_id: treeId } }),
+    ...(Object.keys(attrs).length && { attributes: attrs }),
     nbf: now,
     exp: now + 3600,
     video: {
@@ -40,12 +43,14 @@ module.exports = (req, res) => {
     res.status(503).send("The tree voice is not configured on this website yet.");
     return;
   }
+  const langRaw = typeof req.query?.lang === "string" ? req.query.lang.trim() : "";
+  const lang = /^[a-zA-Z-]{2,12}$/.test(langRaw) ? langRaw : "";
   const room = `tree-${crypto.randomBytes(4).toString("hex")}`;
   const identity = `visitor-${crypto.randomBytes(3).toString("hex")}`;
   res.status(200).json({
     server_url: url,
     end_via_api: true,
-    participant_token: livekitToken(key, secret, identity, room, treeId),
+    participant_token: livekitToken(key, secret, identity, room, treeId, lang),
     ...(treeId && { tree_id: Number(treeId) }),
     room,
   });

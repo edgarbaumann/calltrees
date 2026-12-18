@@ -18,12 +18,17 @@
   <main class="wrap call-layout">
     <div class="intro">
       <h1>Talk to <em>a tree.</em><svg class="rays" viewBox="0 0 52 49" aria-hidden="true"><path d="M6 22Q14-6 18 2T6 22M16 29Q44 3 46 12T16 29M19 38Q55 34 50 42T19 38" fill="currentColor"/></svg></h1>
-      <p>Allow the microphone and speak German. Your camera lets the tree see a leaf or bark.</p>
+      <p>Allow your microphone and speak in any language. Your camera lets the tree see a leaf or bark.</p>
     </div>
     <section class="call-panel" aria-label="Call controls and camera">
       <div class="video-frame">
         <video id="preview" autoplay muted playsinline aria-label="Your camera"></video>
         <div id="status" role="status">■ Not connected</div>
+      </div>
+      <div class="lang-row" role="group" aria-label="Call language">
+        <button type="button" class="lang-pill active" data-lang="de" aria-pressed="true">Deutsch</button>
+        <button type="button" class="lang-pill" data-lang="en" aria-pressed="false">English</button>
+        <button type="button" class="lang-pill" data-lang="auto" aria-pressed="false">Auto (all languages)</button>
       </div>
       <div class="call-actions">
         <button id="start" class="primary"><svg class="icon"><use href="assets/icons.svg#mic"/></svg>Start talking</button>
@@ -32,15 +37,15 @@
       </div>
     </section>
     <ol class="guide">
-      <li id="first-step"><strong>Share an address</strong>“Ich stehe in der Argentinierstraße 20 in Wien.”</li>
-      <li><strong>Get to know the tree</strong>Ask when it was planted, or show it a leaf or bark.</li>
-      <li><strong>Adopt it if you like</strong>Give your first name and an amount from €1 to €50 in testnet play money.</li>
+      <li id="first-step"><strong>Share an address</strong>“I’m at Argentinierstraße 20 in Vienna.” (Or ask in German, French, Spanish…)</li>
+      <li><strong>Get to know the tree</strong>Ask when it was planted, how to care for it, or show it a leaf or bark.</li>
+      <li><strong>Sponsor its care</strong>Give your name and choose €1 to €50 to record a verified Avalanche Fuji certificate.</li>
     </ol>
     <div id="audio" hidden></div>
   </main>
   <footer class="wrap foot">
     <span>Data: City of Vienna – <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">data.wien.gv.at</a> (CC BY 4.0)</span>
-    <span>Avalanche Fuji testnet · Play money only</span>
+    <span>Verified on Avalanche Fuji Testnet</span>
   </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
@@ -56,6 +61,22 @@
 
   const params = new URLSearchParams(location.search);
   const selected = params.get("tree");
+  const initialLang = (params.get("lang") || ((navigator.language || "de").toLowerCase().startsWith("en") ? "en" : "de")).toLowerCase().split("-")[0];
+  let callLang = ["de", "en", "auto"].includes(initialLang) ? initialLang : "de";
+
+  function setCallLang(next) {
+    callLang = ["de", "en", "auto"].includes(next) ? next : "de";
+    document.querySelectorAll(".lang-pill").forEach(btn => {
+      const active = btn.dataset.lang === callLang;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+  document.querySelectorAll(".lang-pill").forEach(btn => {
+    btn.onclick = () => setCallLang(btn.dataset.lang);
+  });
+  setCallLang(callLang);
+
   const mapUrl = new URL("live.html", location.href);
   if (params.get("data") === "sample.json") mapUrl.searchParams.set("data", "sample.json");
   if (selected !== null && /^[1-9][0-9]{0,9}$/.test(selected)) mapUrl.searchParams.set("tree", selected);
@@ -149,7 +170,10 @@
     $("start").disabled = true;
     setStatus("… Connecting");
     try {
-      const endpoint = selected ? "/api/token?tree_id=" + selected : "/api/token";
+      const tokenParams = new URLSearchParams();
+      if (selected) tokenParams.set("tree_id", selected);
+      if (callLang) tokenParams.set("lang", callLang);
+      const endpoint = "/api/token" + (tokenParams.toString() ? "?" + tokenParams.toString() : "");
       const res = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4500) });
       if (!res.ok) throw new Error("Call unavailable");
       const { server_url, participant_token, room: nextRoom, tree_id, end_via_api } = await res.json();

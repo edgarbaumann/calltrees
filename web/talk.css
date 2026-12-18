@@ -9,7 +9,11 @@
 .video-frame { position: relative; background: var(--sky) url(assets/vienna.webp) 86% center/cover no-repeat; aspect-ratio: 1.6 }
 #preview { width: 100%; height: 100%; object-fit: cover; display: block }
 #status { position: absolute; top: 18px; left: 18px; max-width: calc(100% - 36px); border-radius: 16px; padding: 9px 16px; font-size: 14px; font-weight: 600; background: var(--surface); box-shadow: 0 3px 14px #14332314; overflow-wrap: anywhere }
-.call-actions { display: flex; align-items: center; gap: 12px; padding: 22px }
+.lang-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 22px 0 }
+.lang-pill { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--body); font-size: 13.5px; font-weight: 650 }
+.lang-pill:hover { border-color: var(--green); color: var(--green) }
+.lang-pill.active { background: var(--tint); border-color: var(--green); color: var(--green) }
+.call-actions { display: flex; align-items: center; gap: 12px; padding: 16px 22px 22px }
 .call-actions button { min-height: 52px; border-radius: 36px; display: flex; align-items: center; justify-content: center; padding: 0 20px; font-weight: 650; gap: 9px; font-size: 16px }
 #start { flex: 1 }
 #flip { color: var(--ink); border: 1px solid var(--line) }

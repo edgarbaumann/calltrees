@@ -35,3 +35,16 @@ Westbahnhof
 Hauptbahnhof
 Schönbrunn
 Naschmarkt
+Volkergasse
+Volkertstraße
+Volkertplatz
+Hauptallee
+Kärntner Ring
+Spittelberg
+Museumsquartier
+Belvedere
+Stephansdom
+Donaukanal
+Gasse
+Straße
+Platz
