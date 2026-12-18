@@ -93,7 +93,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | Windows sperrt Bausteine („Anwendungssteuerungsrichtlinie“) | sofort `blockiert:` melden, Sicherheit nicht ausschalten | Ubuntu (WSL) oder auf Nils' Laptop testen |
 | Demo-Laptop fällt aus | Ersatz-Laptop (um 16:00 geprobt), `.env` persönlich von Nils | Video |
 | Grok-Build-Guthaben leer | Gratis-Plan weiter, Pause bei langen Aufträgen | eigene KI für Texte; Code-Auftrag an eine Person mit Guthaben |
-| Live-Demo hängt über 10 s | Dean: „Let me show you the recording“ | Video |
+| Live-Demo hängt über 20 s | Dean: „Let me show you the recording“ | Video |
 
 ## Streichliste (in dieser Reihenfolge, wenn wir hinten sind)
 
@@ -123,6 +123,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 | D-105 | Firmen-Patenschaft als Soll (`company`), nie als CO₂-Ausgleich | Nils' Idee; EU-Richtlinie 2024/825 ⚠️ |
 | D-106 | Pläne je Person auch im Repo (`docs/plan/`) | Jede KI kann die Datei direkt lesen |
 | D-107 | `find_tree` mit Gesamt-Zeitlimit 4,5 s | vorher bis zu 12 s möglich |
+| D-108 | Keine Auswahl „großer Baum“; Bühnen-Baum bleibt der Ginkgo am Welthandelsplatz 1 | Lukas' Kamera-Test, Skript und Video hängen am Ginkgo (Gegenleser) |
 
 ## Ehrliches Urteil
 
@@ -130,7 +131,7 @@ Gruppenchat-Kürzel: `gepusht:`, `fertig:`, `blockiert seit 15 min:`, `VERTRAG:`
 
 ## Offen ❓
 
-- Einladungen (Stand 12:52): Lukas ✅ angenommen · Edgar (`edgarbaumann`) offen · `Petertt1` offen, vermutlich Dean ⚠️. Annehmen unter https://github.com/nilsvonchossy-arch/call-a-tree/invitations
+- Einladungen (Stand 12:52): Lukas ✅ angenommen · Edgar (`edgarbaumann`) offen · Dean (`Petertt1`) offen. Annehmen unter https://github.com/nilsvonchossy-arch/call-a-tree/invitations
 - Erlaubt der Veranstalter andere KI-Werkzeuge? Bis dahin: Code nur aus Grok Build.
 - Wie man sich für die Challenges „see and talk“ und „Crypto“ meldet, und welcher Track.
 - Lässt das Event-WLAN den Tunnel durch? Sonst Handy-Hotspot.

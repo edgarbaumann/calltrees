@@ -43,12 +43,12 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 
 - **Auftrag** (nach „Für alle“ in `docs/setup.md`):
   ```
-  Ich bin Rolle D, wir sind 4 Personen. Lies AGENTS.md, docs/vertrag.md und crypto/README.md und fass in drei Sätzen zusammen, was ich baue. Leg dann im Hauptordner eine .venv an, aktiviere sie, installiere nur web3 und python-dotenv und zeig die Version mit python -c "import web3; print(web3.__version__)". Leg eine .env im Hauptordner an mit genau zwei Zeilen:
+  Ich bin Rolle D, wir sind 4 Personen. Lies AGENTS.md, docs/vertrag.md und crypto/README.md und fass in drei Sätzen zusammen, was ich baue. Leg dann im Hauptordner eine .venv an, aktiviere sie, installiere nur web3==8.0.0 (gleiche Version wie auf Nils' Server-Laptop) und python-dotenv und zeig die Version mit python -c "import web3; print(web3.__version__)". Leg eine .env im Hauptordner an mit genau zwei Zeilen:
   FUJI_RPC_URL=https://api.avax-test.network/ext/bc/C/rpc
   FUJI_PRIVATE_KEY=
   Den Schlüssel trägt Nils ein. Lies die .env danach nie wieder. Zeig zum Schluss git status – .env darf dort nicht stehen.
   ```
-- **Geklappt, wenn:** Version ab 7 (bei Nils 8.0.0 ✅), `git status` ohne `.env`.
+- **Geklappt, wenn:** Version 8.0.0 (wie bei Nils ✅; geht 8.0.0 nicht zu installieren, die neueste 8.x nehmen und Nils sagen), `git status` ohne `.env`.
 - **Melden:** Nils: „Meine .env wartet auf den Schlüssel.“
 - **Plan B:** `ImportError: DLL load failed … Anwendungssteuerungsrichtlinie` → Notfallkarte 1. Kein Python → Grok Build hilft, Python 3.12 von python.org zu installieren.
 - **Warten / Agenten:** auf den Schlüssel – solange Block 2 beginnen · ein Agent.
@@ -108,7 +108,7 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 - **14:00 Durchstich:** Stand in einem Satz sagen.
 - **Teilen:** Geheimnis-Prüfung, „Sichere und teile meinen Stand“.
 - **Plan B:** Test 4 hängt → Zeitlimit im HTTPProvider prüfen lassen.
-- **Warten / Agenten:** Nils verbindet `adopt` (14:00–15:30), solange Block 4–5 · ein Agent.
+- **Warten / Agenten:** Nils verbindet `adopt` (14:00–14:30), solange Block 4–5 · ein Agent.
 
 ### Block 5 · 14:25–14:55 · Nachprüfbar machen (30 min)
 
@@ -127,9 +127,9 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 
 - **Auftrag 5:**
   ```
-  Fülle nur docs/abgabe.md: Antworten englisch, Hinweise deutsch. Lies dafür README.md, docs/pitch.md, docs/vertrag.md, agent/instructions.md, crypto/README.md. Je Frage ein Entwurf mit Zeichenzahl in Klammern: 1 Project name (≤60) · 2 One-sentence description (≤140) · 3 Track: "Web3 & beyond" ⚠️ · 4 Team + GitHub handles: Nils = nilsvonchossy-arch, Lukas ❓, Dean ❓, Edgar ❓ · 5 What does it do, and how does it work? (≤1,000): Adresse sagen → find_tree → Baum spricht mit echten Katasterdaten → reagiert auf die Kamera → adopt (auch für Firmen) → Fuji-Transaktion → Urkunde mit Explorer-Link; "Companies fund, citizens care, the chain proves it."; ehrlich: Testnetz, Spielgeld, die Chain belegt Geldfluss, Baum und Zeit, nicht das Gedeihen; Datenquelle nennen · 6 Video: leer · 7 ⚠️ vermutlich KI-Modelle: Percept-1 (Mazed) und das Modell in Grok Build. Dann Abschnitt "Notes for the extra questions": was der Agent allein tut und entscheidet, welche Werkzeuge er nutzt, wie wir Grok Build genutzt haben (AGENTS.md, prompts.md, mehrere Agenten). Nichts erfinden; was nicht läuft, steht unter "planned". Keine Klima-Wörter (carbon offset, climate neutral, CO2-Ausgleich, klimaneutral).
+  Fülle nur docs/abgabe.md: Antworten englisch, Hinweise deutsch. Lies dafür README.md, docs/pitch.md, docs/vertrag.md, agent/instructions.md, crypto/README.md. Je Frage ein Entwurf mit Zeichenzahl in Klammern: 1 Project name (≤60) · 2 One-sentence description (≤140) · 3 Track: "Web3 & beyond" ⚠️ · 4 Team + GitHub handles: Nils = nilsvonchossy-arch, Lukas ❓, Dean = Petertt1, Edgar = edgarbaumann (aus den Repo-Einladungen; im Team bestätigen) · 5 What does it do, and how does it work? (≤1,000): Adresse sagen → find_tree → Baum spricht mit echten Katasterdaten → reagiert auf die Kamera → adopt (auch für Firmen) → Fuji-Transaktion → Urkunde mit Explorer-Link; "Companies fund, citizens care, the chain proves it."; ehrlich: Testnetz, Spielgeld, die Chain belegt Geldfluss, Baum und Zeit, nicht das Gedeihen; Datenquelle nennen · 6 Video: leer · 7 ⚠️ vermutlich KI-Modelle: Percept-1 (Mazed) und das Modell in Grok Build. Dann Abschnitt "Notes for the extra questions": was der Agent allein tut und entscheidet, welche Werkzeuge er nutzt, wie wir Grok Build genutzt haben (AGENTS.md, prompts.md, mehrere Agenten; ehrlich: das Startpaket hat Claude Code gebaut). Nichts erfinden; was nicht läuft, steht unter "planned". Keine Klima-Wörter (carbon offset, climate neutral, CO2-Ausgleich, klimaneutral).
   ```
-- **Entwürfe zum Vergleich** (Dean schreibt auch welche in `C-buehne.md`; nimm die besseren): Name (46 Zeichen) `Call a Tree – Vienna's street trees talk back` · Satz (111 Zeichen) `Talk to any street tree in Vienna: it sees you, knows its real data and lets you adopt it on Avalanche testnet.`
+- **Entwürfe zum Vergleich** (Dean schreibt auch welche in `C-buehne.md`; nimm die besseren): Name (46 Zeichen) `Call a Tree – Vienna's street trees talk back` · Satz (119 Zeichen) `Talk to any street tree in Vienna: it sees your camera, knows its real data and lets you adopt it on Avalanche testnet.` (nicht „sees you“: der Baum kommentiert nie Gesichter)
 - **Track „Web3 & beyond“ ⚠️:** laut Regeln der Auffang-Track für alles andere und passend zum Testnetz; „Life sciences & biology“ passt nur schwach.
 - **Keine Klima-Wörter:** Die EU-Richtlinie 2024/825 verbietet seit 27.09.2026 Aussagen wie „klimaneutral“, die auf Ausgleich beruhen ⚠️.
 - **15:00 Kurz-Abstimmung:** Track entscheiden, GitHub-Namen von Lukas, Dean und dir einsammeln.
@@ -151,7 +151,7 @@ Du baust die Patenschaft auf der Blockchain: Eine Python-Funktion schickt je Pat
 - **Formular ansehen:** mit deinem GitHub anmelden (deine Entscheidung), alle Fragen lesen, die 7. wörtlich in `docs/abgabe.md` übernehmen. **Nicht absenden.** Zeigt die Repo-Auswahl nur eigene Repos ❓, meldet sich um 17:00 Nils an und du tippst.
 - **Geklappt, wenn:** du alle Fragen kennst und weißt, wer sich anmeldet.
 - **Plan B:** Formular lädt nicht → 16:30 nochmal.
-- **Warten / Agenten:** nichts · ein Agent.
+- **Warten / Agenten:** Rest der Zeit: Abgabe-Prüfliste vorbereiten, Antworten auf die Zeichengrenzen kürzen · ein Agent.
 
 ### Block 9 · 16:25–16:55 · Abgabetexte final (30 min)
 
@@ -199,7 +199,7 @@ Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` 
 ## Notfallkarten
 
 1. **Windows blockiert web3** (`ImportError: DLL load failed … Anwendungssteuerungsrichtlinie`). Ursache: „Intelligente App-Steuerung“ sperrt eine Datei von bitarray, einem Baustein von web3 – bei Nils passiert ✅. Sofort Chat: `blockiert: web3 DLL`. **Sicherheitseinstellungen NICHT ausschalten.**
-   - Ausweg 1, falls Ubuntu (WSL, ein Linux im Windows) da ist: im Ubuntu-Terminal in den Repo-Ordner unter `/mnt/c/…`, dann `python3 -m venv ~/.venvs/call-a-tree`, `~/.venvs/call-a-tree/bin/pip install web3 python-dotenv`, testen mit `~/.venvs/call-a-tree/bin/python crypto/adoption.py --dry-run`. Fehlt venv: `sudo apt install python3-venv`.
+   - Ausweg 1, falls Ubuntu (WSL, ein Linux im Windows) da ist: im Ubuntu-Terminal in den Repo-Ordner unter `/mnt/c/…`, dann `python3 -m venv ~/.venvs/call-a-tree`, `~/.venvs/call-a-tree/bin/pip install web3==8.0.0 python-dotenv`, testen mit `~/.venvs/call-a-tree/bin/python crypto/adoption.py --dry-run`. Fehlt venv: `sudo apt install python3-venv`.
    - Ausweg 2: Du schreibst den Code in Grok Build und teilst ihn, Nils testet in seinem Ubuntu (WSL) unter `~/.venvs/call-a-tree`, wo web3 läuft ✅. Du prüfst seine Links im Browser.
 2. **Kein Testgeld** („not enough test AVAX“). Ursache: Faucet noch nicht geholt oder Login klemmt. Solange Trockenlauf. Ab 13:45 **Plan B:** Die Funktion wirft, der Server speichert „pending“, die Urkunde erscheint ohne Link. Chat: `fertig: crypto (pending-Modus)`. Die Chance auf den Krypto-Preis sinkt – im Pitch offen sagen: „Signing works, sending needs testnet funds.“
 3. **Faucet-Tagesdeckel erreicht** (40 AVAX für alle ✅). Ursache: andere Teams waren schneller. Nils fragt am Stand von Avalanche/Team1 oder Crypto Club Vienna nach Test-AVAX für unsere Adresse ⚠️. Nur mit Nils' Ja holt eine zweite Person mit eigenem Login. Sonst Plan B.
@@ -218,7 +218,7 @@ Erwartet: (1) keine `.env` · (2) nur `.env.example` · (3) `.gitignore:2:.env` 
 - ✅ RPC, Chain-ID 43113, Link-Form `testnet.snowtrace.io/tx/<hash>`, Faucet (Login, 0,5 AVAX, 1× je 24 h, Deckel 40), Gas etwa 21.342 – geprüft 18.12.2026.
 - ✅ Server fängt jeden Krypto-Fehler ab, speichert „pending“, wartet höchstens 25 s (`backend/main.py`).
 - ✅ Abgabe: GitHub-Login, öffentliches Repo, sieben Fragen plus 5–6 KI-Zusatzfragen (`hackathon-kontext.md`).
-- ✅ Wallet auf Nils' Laptop angelegt, Schlüssel nur in seiner `.env`, Kontostand 12:50 noch 0. Bei Nils web3 8.0.0 in Ubuntu (WSL).
+- ✅ Wallet auf Nils' Laptop angelegt, Schlüssel nur in seiner `.env`, Kontostand 12:50 noch 0. Bei Nils web3 8.0.0 in Ubuntu (WSL), getestet. Nils gibt dir den Schlüssel direkt nach der 13:00-Abstimmung.
 - ⚠️ Firmen-Patenschaft ist Soll: Der Server übergibt `sponsor` als „Name (Firma)“, der Vertrag bleibt gleich.
 - ⚠️ 7. Frage = KI-Modelle · Track · UTF-8-Knopf bei Snowtrace · Adress-Link-Form · Ersatz-RPC und Ersatz-Explorer · Richtlinie 2024/825 nicht selbst geprüft · Essen ab 13:00.
 - ❓ GitHub-Namen · ob das Formular fremde Repos zeigt · Anmeldung für Crypto- und Mazed-Challenge · wann Testgeld kommt · ob Edgars Laptop dieselbe Sperre hat.

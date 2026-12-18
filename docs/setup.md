@@ -27,7 +27,7 @@ Werkzeuge: Grok Build, Ubuntu (WSL) mit Python, LiveKit Cloud (Konto von Nils, G
 4. Ubuntu-Terminal 2 (gleicher Ordner, gleiche Umgebung): `python backend/check.py` → am Ende `ALL OK`.
 5. Ubuntu-Terminal 3: `python backend/agent.py dev`
 6. Test: im Browser http://localhost:8000/talk.html → „Start talking“ → „I'm at Argentinierstraße 20“. Alternativ: Agent Console in LiveKit Cloud (Projekt → Agents → Console; braucht Nils' Login).
-7. Für alle anderen Geräte (Kamera braucht https): Tunnel ohne Konto mit `cloudflared tunnel --url http://localhost:8000` → Adresse im Gruppenchat als `BAUM-LINK: https://…/talk.html`.
+7. Für alle anderen Geräte (Kamera braucht https): Tunnel ohne Konto in Ubuntu mit `~/bin/cloudflared tunnel --url http://localhost:8000` (fehlt die Datei: Linux-Datei `cloudflared-linux-amd64` von https://github.com/cloudflare/cloudflared/releases nach `~/bin/cloudflared` laden, `chmod +x`) → Adresse im Gruppenchat als `BAUM-LINK: https://…/talk.html`.
 
 **Fertig, wenn:** `check.py` `ALL OK` zeigt und der Baum auf `talk.html` antwortet. Dann `BAUM-LINK:` posten.
 
@@ -49,7 +49,7 @@ Werkzeuge: Grok Build, Browser, Python nur für den kleinen Test-Server (Mac: `p
 
 1. „Für alle“ abarbeiten.
 2. Seite ohne Server starten: Terminal, `cd web`, dann `python -m http.server 5500` (Mac: `python3 -m http.server 5500`). Im Browser http://localhost:5500 öffnen. Gibt es kein Python: Grok Build bitten, „einen kleinen lokalen Webserver für den Ordner web“ zu starten.
-3. In `web/index.html` steht oben `const DATA_URL`. Ohne Server auf `"sample.json"` stellen, später zurück auf `"/api/state"`.
+3. In `web/index.html` steht oben `const DATA_URL`. Dein Plan (`docs/plan/C-buehne.md`) stellt ihn automatisch je Port um: Port 5500 → `"sample.json"`, sonst `"/api/state"`. Bis das gebaut ist, von Hand auf `"sample.json"`.
 
 **Prüfbefehl:** Seite im Browser neu laden, Baum aus `sample.json` ist sichtbar.
 **Fertig, wenn:** die Seite die Daten aus `sample.json` anzeigt.
@@ -59,7 +59,7 @@ Werkzeuge: Grok Build, Browser, Python nur für den kleinen Test-Server (Mac: `p
 Werkzeuge: Grok Build, Python 3.10 oder neuer, Test-Wallet im Avalanche-Testnetz Fuji (legt Nils an, Schlüssel bekommst du persönlich).
 
 1. „Für alle“ abarbeiten.
-2. Umgebung: `python -m venv .venv`, aktivieren (siehe A), `pip install web3 python-dotenv`.
+2. Umgebung: `python -m venv .venv`, aktivieren (Windows: `.venv\Scripts\activate`, Mac: `source .venv/bin/activate`), dann `pip install web3==8.0.0 python-dotenv`.
 3. `.env` anlegen mit nur zwei Zeilen: `FUJI_RPC_URL` und `FUJI_PRIVATE_KEY` (Wert von Nils persönlich, nie im Chat).
 4. `crypto/README.md` lesen. Dort steht, was `send_adoption` bekommt und zurückgibt.
 

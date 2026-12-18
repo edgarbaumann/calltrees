@@ -15,15 +15,15 @@ Du machst den Baum lebendig: Server, Percept-1-Agent, Baumdaten, Tunnel und Demo
 | Werkzeug | wofür | Einrichtung | Dauer | Konto |
 |---|---|---|---|---|
 | Grok Build | bauen (15 % der Note), Git | Repo offen | – | jede Person selbst |
-| Ubuntu (WSL) + `~/.venvs/call-a-tree` | Server und Agent laufen dort | wird gerade eingerichtet ⚠️ | – | – |
+| Ubuntu (WSL) + `~/.venvs/call-a-tree` | Server und Agent laufen dort | fertig und getestet ✅ (Server ALL OK, livekit-agents 1.9.5, web3 8.0.0) | – | – |
 | LiveKit Cloud | verbindet Browser, Kamera und Agent | Konto, Projekt, Schlüssel in `.env` | 5 min | Nils (Plan „Build“, gratis, ohne Kreditkarte ✅) |
 | Percept-1 (Mazed) | Baum hört, spricht, sieht | Schlüssel aus der Mail in `.env` | 1 min | Veranstalter |
 | Agent Console | zweites Testgerät für den Agenten | cloud.livekit.io → Projekt → Agents → Console | – | Nils' Login |
 | cloudflared (Linux-Datei) | Tunnel = öffentliche https-Adresse für deinen Laptop | eine Datei laden, kein Installer | 5 min | ohne Konto ✅ |
 | Fuji-Faucet | Testgeld (Spielgeld) | Login mit GitHub | 4 min | Nils |
-| Test-Wallet | Konto im Testnetz | legt Claude Code an, Werte stehen dann in `.env` | – | Nils |
+| Test-Wallet | Konto im Testnetz | angelegt ✅, Werte in `.env`, Kontostand noch 0 → Faucet | – | Nils |
 
-**Deine Ordner:** `backend/`, alle Dateien im Hauptordner außer `README.md`, `docs/vertrag.md`, `docs/setup.md`. Nie: `agent/` (Lukas), `web/` und `README.md` (Dean), `crypto/` und `docs/abgabe.md` (Edgar).
+**Deine Ordner:** `backend/`, alle Dateien im Hauptordner außer `README.md`, `docs/vertrag.md`, `docs/setup.md`, `docs/plan/`. Nie: `agent/` (Lukas), `web/` und `README.md` (Dean), `crypto/` und `docs/abgabe.md` (Edgar).
 
 ## Wo was läuft
 
@@ -37,6 +37,8 @@ Windows blockiert auf deinem Laptop zwei Programmteile: `av` (für Percept-1) un
 - Steht in einem Auftrag „in Ubuntu: X“, führt Grok Build aus: `wsl -e bash -lc "cd /mnt/c/dev/projekte/call-a-tree && source ~/.venvs/call-a-tree/bin/activate && X"`.
 - Läuft noch ein Server in PowerShell, dort zuerst `Strg+C`. Sonst belegen zwei Server Port 8000.
 - Merkt U1 oder U3 eine Code-Änderung nicht (Dateien liegen unter Windows), von Hand neu starten: `Strg+C`, Pfeil hoch, Enter ⚠️.
+- Der Server lädt `crypto/adoption.py` nur einmal. Nach jedem neuen Stand von Edgar U1 neu starten.
+- Nie `python backend/agent.py console`: geht mit Percept-1 nicht (laut percept.mazed.ai ✅). Getestet wird über `talk.html` oder die Agent Console im Browser.
 - Git nur unter Windows, nie in Ubuntu.
 
 ## Klick-Anleitung für Nils (12:30–12:45)
@@ -48,7 +50,7 @@ Windows blockiert auf deinem Laptop zwei Programmteile: `av` (für Percept-1) un
 4. Alle drei selbst in `.env` einfügen (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`). Nie über einen KI-Chat.
 
 **Testgeld (5 min, früh wegen Tagesdeckel)**
-1. Die Wallet-Adresse (beginnt mit `0x`) bekommst du von Claude Code. Der Schlüssel steht nur in `.env`.
+1. Wallet-Adresse: `0xCef1F8719F2c5636fF6557DABb5D19c31904273D` ✅ (öffentlich). Der Schlüssel steht nur in `.env`.
 2. https://build.avax.network/console/primary-network/faucet → Login mit GitHub.
 3. Fuji C-Chain wählen, Adresse einfügen, 0,5 AVAX holen. Geht 1× je 24 h; für alle Nutzer zusammen gibt es 40 AVAX am Tag ✅. Darum jetzt.
 4. Prüfen: `https://testnet.snowtrace.io/address/<adresse>` zeigt das Guthaben. Eine Überweisung kostet fast nichts ✅.
@@ -59,18 +61,19 @@ Windows blockiert auf deinem Laptop zwei Programmteile: `av` (für Percept-1) un
 ### Block 1 · 12:30–12:50 · Einrichtung (20 min)
 
 1. `.env.example` als `.env` kopieren. LiveKit-Schritte (5 min), dann `MAZED_API_KEY` aus der Mail (1 min), dann Testgeld (5 min).
-2. Ubuntu: Pakete liegen in `~/.venvs/call-a-tree` ⚠️. Nur falls etwas fehlt: `pip install -r requirements.txt` (3–5 min).
+2. Ubuntu: Pakete liegen in `~/.venvs/call-a-tree` ✅ (getestet). Nur falls etwas fehlt: `pip install -r requirements.txt` (3–5 min).
 3. U1 Server starten (1 min), U2 `python backend/check.py` (1 min).
 ```
 Ich bin Rolle A, wir sind 4 Personen. Lies AGENTS.md, docs/vertrag.md und docs/setup.md Abschnitt A.
-Prüfe, ohne Werte zu zeigen, ob in .env diese Namen einen Wert haben:
-MAZED_API_KEY, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, FUJI_RPC_URL, FUJI_PRIVATE_KEY.
-Zeig je Name nur "gesetzt" oder "fehlt". Dann in Ubuntu: python backend/check.py – Ausgabe zeigen.
+Öffne oder lies .env NICHT selbst. Führe in Ubuntu genau diesen Befehl aus, er zeigt nur Namen, nie Werte:
+grep -E '^[A-Z_]+=.+' .env | cut -d= -f1
+Vergleiche mit MAZED_API_KEY, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, FUJI_RPC_URL, FUJI_PRIVATE_KEY
+und zeig je Name nur "gesetzt" oder "fehlt". Dann in Ubuntu: python backend/check.py – Ausgabe zeigen.
 ```
 - **Geklappt, wenn:** `ALL OK`, `find_tree` unter 5 s, `demo=False`.
 - **Melden:** `fertig: Server läuft` (12:50).
 - **Plan B:** `demo=True` → WLAN prüfen, sonst Handy-Hotspot. Ubuntu läuft bis 13:05 nicht → Karte „Ubuntu klappt nicht“.
-- **Warten:** Ubuntu wird noch eingerichtet → LiveKit und Faucet zuerst.
+- **Warten:** Ubuntu ist fertig ✅. Hängt LiveKit (Bestätigungs-Mail) → Faucet und `check.py` vorziehen.
 - **Zwei Agenten?** Nein.
 
 ### Block 2 · 12:50–13:15 · Percept-1 spricht (25 min)
@@ -79,6 +82,7 @@ Zeig je Name nur "gesetzt" oder "fehlt". Dann in Ubuntu: python backend/check.py
 In Ubuntu, eigenes Terminal: python backend/agent.py dev
 Warte, bis der Worker registriert ist. Zeig mir die letzten 15 Zeilen mit dem Console-Link.
 Bei Fehler: Ursache in 2 Sätzen, dann Lösung nur in backend/agent.py oder requirements.txt.
+Laut Percept-1-Doku: kein stt, tts oder vad übergeben, video_input NICHT einschalten, nicht den Modus "console" nutzen.
 Doku: https://percept.mazed.ai/#quickstart und https://percept.mazed.ai/#guide-tools
 ```
 Test 1: http://localhost:8000/talk.html → „Start talking“ → Kamera und Mikrofon erlauben → *"I'm at Argentinierstraße 20."*
@@ -98,6 +102,7 @@ In Ubuntu testen und Ausgabe zeigen.
 - **Warten:** Agent startet langsam → cloudflared laden (Block 3, Schritt 1).
 - **Zwei Agenten?** Nur bei Plan B: Agent 1 `backend/simulate.py`, Agent 2 sucht weiter in `backend/agent.py`.
 - 13:00 Kurz-Abstimmung (Dean leitet, 5 min). Dean oder Edgar bringt dir Essen an den Platz ⚠️.
+- Direkt danach (2 min): Edgar den Wallet-Schlüssel persönlich geben (an seinem Laptop in seine `.env` tippen oder USB-Stick), nie im Chat. Er braucht ihn ab 13:20 für den echten Testlauf.
 
 ### Block 3 · 13:15–13:30 · Tunnel und BAUM-LINK (15 min)
 
@@ -120,8 +125,11 @@ Agent 1 (`backend/trees.py`):
 ```
 Percept-1 schickt Wiener Adressen oft englisch: "Argentinier Strasse 20", "Argentinierstrasse twenty", "Argentinier street 20".
 Baue in backend/trees.py vor geocode eine Funktion normalize_address(address):
-strasse/street/str. -> straße, Zahlwörter one bis hundred -> Ziffern, Leerzeichen vor straße/gasse/platz entfernen.
-Findet Nominatim nichts, einmal ohne Hausnummer versuchen. Gesamtzeit unter 5 s.
+strasse/street/str. -> straße, Zahlwörter one bis hundred -> Ziffern.
+Leerzeichen nicht pauschal entfernen ("Mariahilfer Straße" ist richtig getrennt, "Argentinierstraße" zusammen):
+Straßenteil ohne Leerzeichen und klein mit den Namen in agent/keyterms.txt vergleichen (nur lesen) und bei Treffer deren Schreibweise nehmen.
+Findet Nominatim nichts, nach 1 s Pause einmal ohne Hausnummer versuchen (Nominatim: höchstens 1 Anfrage pro Sekunde).
+Das Gesamtlimit von 4,5 s (TOTAL_TIMEOUT_S in find_tree) bleibt, nicht erhöhen.
 Druck je Aufruf eine Zeile: gehört -> gesucht -> Treffer ja/nein, Sekunden.
 Teste 5 Schreibweisen über POST /api/find_tree (street, distance_m, demo zeigen), dann in Ubuntu: python backend/check.py.
 ```
@@ -130,8 +138,13 @@ Agent 2 (`backend/agent.py`):
 Ergänze in backend/agent.py den Docstring von find_tree (englisch):
 "Pass the address in German spelling as used in Vienna, e.g. 'Argentinierstraße 20'. If only a street is named, pass the street."
 Logge jeden Werkzeug-Aufruf mit Adresse und Dauer. Ersetze im Dateikopf den Playground-Hinweis durch web/talk.html und die Agent Console.
+Ersetze GREETING durch: "Greet the visitor with one of the two greetings from your instructions, word for word."
 Sonst nichts ändern. Agent neu starten, Startzeilen zeigen.
 ```
+(Die GREETING-Zeile ist Lukas' Wunsch aus B-stimme.md, Abschnitt P; erst wenn sein `agent v1` mit `## Greeting` geholt ist.)
+
+**13:55:** „Hol den neuesten Stand“ (Deans Seite v1, Lukas' Texte). Die Seite liefert der Server ohne Neustart aus.
+
 **14:00 Durchstich:** Lukas sagt über den BAUM-LINK eine Adresse → der Baum spricht mit echten Daten → Deans Seite (an deinem Server, `DATA_URL = "/api/state"`) zeigt ihn.
 - **Geklappt, wenn:** 4 von 5 Schreibweisen treffen und der Durchstich einmal klappt.
 - **Melden:** `gepusht: find_tree Sprache`, danach `fertig: Durchstich`.
@@ -143,7 +156,9 @@ Sonst nichts ändern. Agent neu starten, Startzeilen zeigen.
 
 `FUJI_RPC_URL` und `FUJI_PRIVATE_KEY` stehen schon in deiner `.env` (Test-Wallet).
 ```
-Hol den neuesten Stand. Prüf ohne Werte zu zeigen, ob FUJI_RPC_URL und FUJI_PRIVATE_KEY in .env gesetzt sind.
+Hol den neuesten Stand. Lies .env nicht selbst. In Ubuntu: grep -E '^FUJI_[A-Z_]+=.+' .env | cut -d= -f1
+(zeigt nur Namen). Stehen FUJI_RPC_URL und FUJI_PRIVATE_KEY da?
+Dann halt an und sag mir: "Starte jetzt U1 neu" (der Server lädt crypto/adoption.py sonst nicht frisch). Warte auf mein ok.
 Dann in Ubuntu: python -c "from crypto.adoption import send_adoption; print('import ok')"
 Dann in Ubuntu (Server läuft): python backend/check.py --adopt. Zeig die Ausgabe mit dem Link.
 Ändere nichts in crypto/. Fehlt dort etwas, schreib mir einen kurzen Text für Edgar.
@@ -157,21 +172,20 @@ Danach per Sprache: *"I'd like to adopt you. My name is Anna, five euros."* Und 
 
 ### Block 6 · 14:30–15:00 · Bühnen-Bäume und Zeitlimits (30 min)
 
-Auf der Bühne spricht lieber ein großer, älterer Baum. Langsame Daten bremsen nie.
+Bühnen-Baum bleibt der Ginkgo am Welthandelsplatz 1, Auswahl „großer Baum“ entfällt (D-108). Langsame Daten bremsen nie.
 Agent 1 (`backend/trees.py`):
 ```
-Zwei Änderungen in backend/trees.py, der Vertrag bleibt gleich:
-1. Auswahl: Unter allen Bäumen im Umkreis 150 m nimm den nächsten mit trunk_cm (STAMMUMFANG) >= 60.
-   Gibt es keinen, wie bisher den nächsten Baum (erst 150 m, dann 500 m).
-2. Zeitlimit: Die ganze Suche bekommt höchstens 4,5 s (asyncio.wait_for). Danach oder bei Fehler:
-   erst den Baum aus backend/stage_trees.json, wenn die Straße der Adresse dort steht (klein geschrieben, ß = ss),
-   sonst DEMO_TREE wie bisher.
-Teste 3 Adressen über POST /api/find_tree: Sekunden und trunk_cm zeigen. Dann in Ubuntu: python backend/check.py.
+Eine Änderung in backend/trees.py, der Vertrag bleibt gleich, die Auswahl (nächster Baum) bleibt gleich.
+Ersatz: Das Gesamtlimit von 4,5 s gibt es schon (TOTAL_TIMEOUT_S, asyncio.wait_for in find_tree), nicht ändern.
+   Ändere nur den except-Zweig: erst den Baum aus backend/stage_trees.json, wenn die Straße der Adresse dort steht
+   (Schlüssel: Straße ohne Hausnummer, klein geschrieben, ß = ss), sonst DEMO_TREE wie bisher.
+Teste 3 Adressen über POST /api/find_tree: Sekunden zeigen. Dann in Ubuntu: python backend/check.py.
 ```
 Agent 2 (`backend/make_stage_trees.py`, `backend/stage_trees.json`):
 ```
 Schreib backend/make_stage_trees.py (Code englisch). Es ruft trees.find_tree() für jede Adresse unten auf
-und speichert backend/stage_trees.json, Schlüssel = Straße aus der Adresse ohne Hausnummer, klein geschrieben.
+und speichert backend/stage_trees.json, Schlüssel = Straße aus der Adresse ohne Hausnummer, klein geschrieben, ß = ss
+(genau wie die Suche in trees.py).
 Nur Ergebnisse mit demo = false. 1,5 s Pause zwischen Adressen (Nominatim: höchstens 1 Anfrage pro Sekunde).
 Adressen: Argentinierstraße 20; Welthandelsplatz 1; Mariahilfer Straße 100; Praterstraße 20; Universitätsring 1;
 Landstraßer Hauptstraße 50; Favoritenstraße 50; Neubaugasse 30.
@@ -179,23 +193,27 @@ Steht in agent/buehne.md eine Jury-Joker-Liste, nimm deren Straßen dazu. In Ubu
 ```
 Ist Agent 1 fertig, das Skript noch einmal laufen lassen (1 min), damit die Tabelle die großen Bäume enthält.
 - **Geklappt, wenn:** `check.py` grün und unter 5 s; die Tabelle hat mindestens 6 Straßen.
-- **Melden:** `gepusht: Bühnen-Bäume`.
+- **Achtung Lukas:** Er testet bis 14:50 die Kamera mit Welthandelsplatz 1 (Ginkgo). U1 erst nach 14:50 neu starten, danach Welthandelsplatz 1 kurz prüfen: Es muss weiter der Ginkgo kommen.
+- **Melden:** `gepusht: Bühnen-Bäume`, dazu die Ergebnisse für Universitätsring 1, Rathausplatz 1, Karlsplatz 13 an Lukas (Art, Pflanzjahr; er trägt sie in `agent/buehne.md` ein, B7).
 - **Plan B:** Tabelle unfertig → nur der Demo-Baum als Ersatz.
 - **Zwei Agenten?** Ja, wie oben.
 
 ### Block 7 · 15:00–15:30 · Kamera und Probe des ganzen Ablaufs (30 min)
 
-15:00 Kurz-Abstimmung. Dann mit Lukas: Blatt oder Rinde über `talk.html` in die Kamera halten. Reagiert der Baum nicht:
+15:00 Kurz-Abstimmung. Lukas hat 14:20–14:50 die Kamera getestet (B5): Ergebnis abfragen. Klappte es, nur einmal selbst Blatt oder Rinde über `talk.html` gegenprüfen. Reagiert der Baum nicht:
 ```
-Der Baum reagiert nicht auf die Kamera. Prüfe in backend/agent.py, in https://percept.mazed.ai und in der Doku
-von livekit-agents 1.9, ob die AgentSession den Video-Eingang aus dem Raum ausdrücklich einschalten muss.
-Wenn ja, einschalten. Nur backend/agent.py ändern. Ursache in 2 Sätzen, dann Agent neu starten.
+Der Baum reagiert nicht auf die Kamera. Laut https://percept.mazed.ai braucht die Kamera KEINE Einstellung im Agenten:
+video_input auf der AgentSession NICHT einschalten, kein stt, tts oder vad übergeben.
+Prüfe nur: 1) Zeigt talk.html die Kamera-Vorschau (Kamera ist veröffentlicht)? 2) Was steht in U3 zu Video-Track oder Fehlern?
+3) Ist livekit-plugins-mazed 0.1.0 installiert? Ursache in 2 Sätzen. Ändere backend/agent.py nur, wenn die Percept-1-Doku es verlangt.
+Dann Agent neu starten.
 ```
+Vorher die einfachen Gründe ausschließen: Licht an, Blatt 20 cm vor die Linse, 3 s ruhig halten, Rückkamera aktiv.
 Danach einmal der ganze Ablauf: Adresse → Baum spricht → Blatt → Patenschaft → Urkunde mit Link.
 - **Geklappt, wenn:** der Baum etwas Passendes zum Bild sagt und der Ablauf einmal durchläuft.
 - **Melden:** `fertig: Kamera`.
 - **Plan B:** Kamera geht nicht → Video ohne Blatt, Kamera kommt unter „planned“.
-- **Warten:** Lukas schreibt am Bühnenskript → du testest allein in der Agent Console.
+- **Warten:** Lukas testet die Patenschaft (B6) und den Jury-Joker (B7) → du testest allein über `talk.html` oder die Agent Console.
 - **Zwei Agenten?** Nein.
 
 ### Block 8 · 15:30–16:00 · Kern-Check, Rohvideo, dann ein Kann
@@ -232,7 +250,7 @@ Kann-Funktion Firmen-Paket, Vertrag zuerst:
 ```
 - **Melden:** `VERTRAG: adopt_package + /api/impact.csv`. Text an Lukas für das Firmen-Gespräch in `agent/instructions.md`.
 - **Geklappt, wenn:** ein gesprochener Firmenwunsch Urkunden auf der Seite und Zeilen in der CSV ergibt.
-- **Plan B (für beide Kann):** Um 15:55 nicht fertig → nicht teilen, Grok Build die eigenen Änderungen seit dem letzten Commit verwerfen lassen.
+- **Plan B (für beide Kann):** Um 15:55 nicht fertig → nicht teilen, Grok Build die eigenen Änderungen seit dem letzten Commit verwerfen lassen. War `VERTRAG:` schon gepostet: `VERTRAG: <Name> zurückgenommen` posten.
 - **Zwei Agenten?** Ja: Agent 1 `docs/vertrag.md`, `backend/main.py`, `backend/trees.py`; Agent 2 `backend/agent.py` (startet nach Schritt 1).
 
 ### Block 9 · 16:00–16:30 · Feature-Stopp: Geheimnisse und Ersatz-Laptop
@@ -242,11 +260,12 @@ Kann-Funktion Firmen-Paket, Vertrag zuerst:
 Geheimnis-Prüfung. Führe genau diese Befehle in PowerShell (Windows) aus und zeig die vollständige Ausgabe. Lies .env nicht.
 git status --short
 git ls-files | findstr /I ".env cloudflared adoptions"
-git grep -nIE "mzd_|PRIVATE_KEY=.|API_SECRET=.|API_KEY=." $(git rev-list --all)
+git grep -nIE "mzd_|PRIVATE_KEY=.|API_SECRET=.|API_KEY=." $(git rev-list --all) -- . ":(exclude)docs/plan"
 Erwartet: die zweite Zeile zeigt nur .env.example, die dritte zeigt nichts.
+(docs/plan ist ausgenommen, weil dieser Plan den Suchbefehl selbst enthält; ohne Ausnahme gäbe es Fehlalarm.)
 Bei jedem anderen Treffer: STOPP, nichts pushen, mir Datei und Zeile nennen, nie den Wert.
 ```
-**Ersatz-Laptop-Probe mit Dean:** Dean startet um 15:30 `python -m venv .venv` und `pip install -r requirements.txt`. Du gibst ihm deine `.env` persönlich (USB-Stick oder selbst eintippen), nie über den Chat. Dann stoppst du deinen Agenten (U3, `Strg+C`), sonst teilen sich zwei Agenten die Gespräche. Dean startet Server und Agent und spricht unter http://localhost:8000/talk.html. Danach stoppt Dean, du startest U3 neu.
+**Ersatz-Laptop-Probe mit Dean:** Dean hat `.venv` und `pip install -r requirements.txt` schon 14:00–14:30 vorbereitet (C-Plan). Du gibst ihm deine `.env` persönlich (USB-Stick oder selbst eintippen), nie über den Chat. Dann stoppst du deinen Agenten (U3, `Strg+C`), sonst teilen sich zwei Agenten die Gespräche. Dean startet Server und Agent und spricht unter http://localhost:8000/talk.html. Danach stoppt Dean, du startest U3 neu.
 - **Geklappt, wenn:** der Baum auf Deans Laptop antwortet und die Prüfung sauber ist.
 - **Melden:** `fertig: Geheimnis-Prüfung sauber`, `fertig: Ersatz-Laptop`. 16:00 Kurz-Abstimmung.
 - **Plan B:** Treffer → Karte „Geheimnis im Repo“. Ersatz-Laptop klappt nicht → das Video ist der Ersatz.
@@ -258,7 +277,7 @@ Du bedienst den Demo-Laptop. Kein Code mehr. Vor jeder Aufnahme: `check.py` grü
 
 ### Block 11 · 17:00–17:30 · Öffentlich schalten, Abgabe
 
-1. Geheimnis-Prüfung noch einmal, Ausgabe zeigen, dazu `git log --oneline -5`.
+1. Geheimnis-Prüfung noch einmal, Ausgabe zeigen, dazu `git log --oneline -5`. Vorher entscheiden: `docs/plan/` enthält Vornamen und interne Abläufe – bleibt es öffentlich drin oder kommt es vorher raus? ❓
 2. Du selbst: GitHub → Repo → Settings → General → „Change visibility“ → Public.
 3. Abgabeformular, das Edgar ausfüllt, mit Lukas gegenlesen.
 4. 17:30–18:00 Puffer und Probe für die Live-Runde. Tunnel bleibt offen.
@@ -276,7 +295,7 @@ Laut Code liest der Agent `instructions.md` bei jedem neuen Gespräch neu ⚠️
 
 | Werkzeug / Adresse | Zeitlimit jetzt | Ziel | Ersatzantwort |
 |---|---|---|---|
-| `find_tree` (Agent → Server) | Agent 10 s; Server je Anfrage 4 s, bis zu 3 Anfragen = bis 12 s ⚠️ | unter 5 s (Block 6) | Baum aus `stage_trees.json`, sonst Demo-Baum (Esche Argentinierstraße, `demo: true`) |
+| `find_tree` (Agent → Server) | Agent 10 s; Server gesamt 4,5 s ✅ (Commit 5e30e71) | unter 5 s ✅ | jetzt Demo-Baum (Esche Argentinierstraße, `demo: true`); ab Block 6 erst Baum aus `stage_trees.json` |
 | Nominatim (Adresse) | 4 s | ~1 s ✅ | → Tabelle oder Demo-Baum |
 | Baumkataster | 4 s, Umkreis 150 m, dann 500 m | 0,8–1,3 s gesamt ✅ | → Tabelle oder Demo-Baum |
 | `adopt` (Agent → Server) | Agent 40 s; Server wartet 25 s auf Krypto | unter 20 s | `{"ok": false, "pending": true, "certificate_id": n}`, Urkunde ohne Link |
@@ -310,7 +329,7 @@ Laut Code liest der Agent `instructions.md` bei jedem neuen Gespräch neu ⚠️
 1. Firmen-Paket und `/api/impact.csv` (Kann 2). Die einfache Firmen-Patenschaft über `company` bleibt.
 2. `report_damage` (Kann 1).
 3. Bühnen-Tabelle `stage_trees.json` → nur Demo-Baum als Ersatz.
-4. Auswahl großer Bäume → einfach der nächste Baum.
+4. Ersatz aus `stage_trees.json` → nur DEMO_TREE.
 5. Zweite Schreibweisen-Runde bei `find_tree` → Lukas sagt Adressen deutlich und mit Hausnummer.
 6. Tunnel für Handys → alle testen an deinem Laptop.
 7. Krypto-Anbindung → Patenschaft nur `pending`.
@@ -320,6 +339,7 @@ Nie streichen: `find_tree` mit echten Daten, Durchstich, Kern-Check, Rohvideo, G
 
 ## Annahmen
 
-- ✅ Heute geprüft: `talk.html`, `/api/token` und `company` sind im Repo (Commit 0da4c4a); `.gitignore` schließt `cloudflared*` aus; Release 2026.12.2 hat die Linux-Datei.
-- ⚠️ Ubuntu-Umgebung noch im Aufbau; `curl` in Ubuntu vorhanden; Auto-Neustart unter `/mnt/c` unsicher; Menünamen bei LiveKit; Schlüssel-Präfix `mzd_`; Video-Eingang muss vielleicht eingeschaltet werden; Edgar testet mit web3 8.x wie du.
+- ✅ Heute geprüft: `talk.html`, `/api/token` und `company` sind im Repo (Commit 0da4c4a); `find_tree` gesamt höchstens 4,5 s, dann Demo-Baum (5e30e71); Urkunden in `/api/state` haben `lat` und `lon` (ea0dfc5); Ubuntu-Umgebung fertig (ALL OK, livekit-agents 1.9.5, web3 8.0.0); `.gitignore` schließt `cloudflared*` aus; Release 2026.12.2 hat die Linux-Datei.
+- ✅ Percept-1 (percept.mazed.ai): Kamera braucht keine Einstellung im Agenten, `video_input` nicht einschalten, kein stt/tts/vad übergeben, `python backend/agent.py console` geht nicht.
+- ⚠️ `curl` in Ubuntu vorhanden; Auto-Neustart unter `/mnt/c` unsicher; Menünamen bei LiveKit; Schlüssel-Präfix `mzd_`; Edgar testet mit web3 8.0.0 wie du (D-Plan pinnt die Version).
 - ❓ Percept-Guthaben, Grenzen des LiveKit-Gratisplans, Event-WLAN und Tunnel, Windows-Sperre auch bei Edgar, Quelle für „heiße Bezirke“.

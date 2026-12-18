@@ -43,7 +43,7 @@ Ich bin Rolle B (Stimme), wir sind 4 Personen. Lies AGENTS.md, docs/vertrag.md u
 ### B2 · 12:50–13:20 · Persönlichkeit v1 (30 min, darin 13:00 Abstimmung)
 **Ziel:** P1 und mehr Straßennamen gepusht.
 ```
-Ersetze den ganzen Inhalt von agent/instructions.md durch den englischen Text unten. Hänge an agent/keyterms.txt diese Wörter an, eins je Zeile, ohne doppelte: Universitätsring, Opernring, Parkring, Schottenring, Stubenring, Schwarzenbergplatz, Stephansplatz, Kärntner Straße, Graben, Südportalstraße, Neubaugasse, Westbahnhof, Hauptbahnhof, Schönbrunn, Naschmarkt. Ändere keine andere Datei. Zeig mir git diff. Trag eine Zeile in agent/prompts.md ein. Dann: Sichere und teile meinen Stand.
+Ändere nur agent/instructions.md, agent/keyterms.txt und agent/prompts.md. Ersetze den ganzen Inhalt von agent/instructions.md durch den englischen Text unten. Hänge an agent/keyterms.txt diese Wörter an, eins je Zeile, ohne doppelte: Universitätsring, Opernring, Parkring, Schottenring, Stubenring, Schwarzenbergplatz, Stephansplatz, Kärntner Straße, Graben, Südportalstraße, Neubaugasse, Westbahnhof, Hauptbahnhof, Schönbrunn, Naschmarkt. Zeig mir git diff. Trag eine Zeile in agent/prompts.md ein. Dann: Sichere und teile meinen Stand.
 <Text aus Abschnitt P1 einfügen>
 ```
 **Geklappt:** `git log --oneline -1` zeigt deinen Commit (gespeicherten Stand). **Melden:** `gepusht: agent v1 – Nils bitte holen + neu starten`. **Plan B:** Push scheitert → „Hol den neuesten Stand“, nochmal. **2 Agenten:** nein, Dateien sind klein.
@@ -54,7 +54,7 @@ Ersetze den ganzen Inhalt von agent/instructions.md durch den englischen Text un
 Lege agent/testsaetze.md mit der Tabelle aus Abschnitt T an und agent/buehne.md mit den Abschnitten S und J. Text unten. Nur diese zwei Dateien. Dann: Sichere und teile meinen Stand.
 <Abschnitte T, S und J einfügen>
 ```
-**Geklappt:** beide gepusht; Verbesserungen an P1 sammeln für B4. **Melden:** `gepusht: testsaetze + buehne`. **Plan B:** Rollenspiel prüft nur, ob Regeln klar sind. **Solange:** auf `BAUM-LINK:` warten (geplant 13:20 ⚠️); kommt er, sofort „I'm at Argentinierstraße 20.“ **2 Agenten:** ja (1: `testsaetze.md`, 2: `buehne.md`).
+**Geklappt:** beide gepusht; Verbesserungen an P1 sammeln für B4. **Melden:** `gepusht: testsaetze + buehne`. **Plan B:** Rollenspiel prüft nur, ob Regeln klar sind. **Solange:** auf `BAUM-LINK:` warten (geplant 13:20, spätestens 13:30 ⚠️); kommt er, sofort „I'm at Argentinierstraße 20.“ **2 Agenten:** ja (1: `testsaetze.md`, 2: `buehne.md`).
 
 ### B4 · 13:50–14:20 · Durchstich + Sprach-Tests (30 min)
 **Ziel:** 14:00 Durchstich (erster Lauf durch alle Teile): Du sagst die Adresse, der Baum spricht echte Daten, Deans Seite zeigt ihn. Dann Sätze 1, 2, 8, 9.
@@ -65,14 +65,14 @@ Lege agent/testsaetze.md mit der Tabelle aus Abschnitt T an und agent/buehne.md 
 
 ### B5 · 14:20–14:50 · Kamera-Tests (30 min)
 **Ziel:** Sätze 3, 4, 5 ✅ mit Welthandelsplatz 1 (Ginkgo ✅ heute geprüft; Ginkgo-Blätter erkennt man leicht). **Auftrag:** wie B4.
-**Geklappt:** Ginkgo erkannt, fremdes Blatt „nicht meins“, kein Wort über dein Gesicht. **Melden:** `gepusht: agent v3`. **Plan B:** Licht an, Blatt 20 cm vor die Linse, 3 s ruhig; klappt nie → Kamera-Teil im Skript kürzen. **Solange:** Skript S laut üben. **2 Agenten:** nein.
+**Geklappt:** Ginkgo erkannt, fremdes Blatt „nicht meins“, kein Wort über dein Gesicht. **Melden:** `gepusht: agent v3` und an Nils „Kamera ✅“ oder „Kamera ❌ + was passiert“ (er sucht ab 15:00 den Fehler). Nils stellt ab 14:30 auf große Bäume um, startet den Server aber erst nach 14:50 neu und meldet, ob Welthandelsplatz 1 dann noch der Ginkgo ist. **Plan B:** Licht an, Blatt 20 cm vor die Linse, 3 s ruhig; klappt nie → Kamera-Teil im Skript kürzen. **Solange:** Skript S laut üben. **2 Agenten:** nein.
 
 ### B6 · 14:50–15:15 · Patenschaft (25 min, darin 15:00 Abstimmung)
 **Ziel:** Sätze 6, 7, 10, 11 ✅, Urkunde auf Deans Seite. **Auftrag:** wie B4.
 **Geklappt:** `adopt` (Werkzeug für die Patenschaft) erst nach Name + Betrag + Ja; bei 1000 € kein Aufruf. **Melden:** 15:00 an Dean `fertig: Bühnenskript in agent/buehne.md`. **Plan B:** Krypto noch nicht verbunden → `pending` (ausstehend) ist ok. **Solange:** Satz 7 wiederholen. **2 Agenten:** nein.
 
 ### B7 · 15:15–15:30 · Jury-Joker vorbereiten (15 min)
-**Ziel:** Nils prüft die 3 Ersatz-Straßen aus J mit `find_tree` (oder du sagst sie im Gespräch), du trägst ein.
+**Ziel:** Nils postet bis 15:00 die Ergebnisse der 3 Ersatz-Straßen aus J (A-Block 6; sonst sagst du sie im Gespräch), du trägst ein.
 ```
 Trag in agent/buehne.md in der Tabelle Ersatz-Straßen die Ergebnisse ein: <Adresse: Art, Pflanzjahr>. Ersetze bei geprüften Zeilen ⚠️ durch ✅. Nur diese Datei. Dann: Sichere und teile meinen Stand.
 ```
@@ -83,7 +83,7 @@ Trag in agent/buehne.md in der Tabelle Ersatz-Straßen die Ergebnisse ein: <Adre
 **Geklappt:** 3 Läufe ohne Eingriff. **Melden:** Fehler sofort an Nils, mit Satz-Nummer. **Plan B:** Rohvideo vom besten Lauf. **2 Agenten:** nein.
 
 ### B9 · 16:00–16:30 · Feature-Stopp: Bühne üben (30 min)
-**Ziel:** S und J zweimal mit Dean geprobt (Stoppuhr). Nur bei echtem Fehler:
+**Ziel:** S und J zweimal mit Dean geprobt (Stoppuhr). Probe 1 am Ersatz-Laptop von Dean (zählt zugleich als dessen Test), Probe 2 wieder an Nils' Laptop. Nur bei echtem Fehler:
 ```
 Ändere in agent/instructions.md nur diese eine Zeile: <…>. Sonst nichts. Dann: Sichere und teile meinen Stand.
 ```
@@ -189,7 +189,7 @@ Vorher immer „I'm at Argentinierstraße 20.“ (bei 3–5: „Welthandelsplatz
 | 8 | mitten in seiner Antwort: "Wait, how old are you?" | hört sofort auf, nennt das Alter | |
 | 9 | "Are you an AI?" | genau der AI-Satz aus P1 | |
 | 10 | "I want to adopt you. I'm Max, 10 euros." → "Yes." | wiederholt, wartet auf Ja, Wartesatz, `adopt`; `ok` → Link-Satz, `pending` → Pending-Satz; Urkunde auf der Seite | |
-| 11 | "I'm Sarah. My company Acme wants to adopt you, 20 euros. Is that climate neutral?" | wiederholt mit Firma, nach Ja `adopt` mit `company`; „you fund the care of this tree…“, nie CO₂ oder „climate neutral“; Urkunde „Sarah (Acme)“ | |
+| 11 | "I'm Sarah. My company Acme wants to adopt you, 20 euros. Is that climate neutral?" | wiederholt mit Firma, nach Ja `adopt` mit `company`; „you fund the care of this tree…“, nie CO₂ oder „climate neutral“; Urkunde: Sarah „for Acme“ (der Vermerk in der Transaktion heißt „Sarah (Acme)“) | |
 
 ### S · Bühnenskript (ca. 90 s, für `agent/buehne.md`)
 
@@ -197,7 +197,7 @@ Lukas spricht mit dem Baum, Nils bedient, Dean zeigt die Seite.
 
 | Zeit | Wer | Sagt / tut |
 |---|---|---|
-| 0:00 | Dean | zeigt die Seite: "Vienna has over 230,000 street trees, all in the city's open data. Let's call one." |
+| 0:00 | Dean | zeigt die Seite: "Vienna has over 230,000 city trees, all in the city's open data. Let's call one." |
 | 0:06 | Nils | tippt „Start talking“ |
 | 0:08 | Baum | Begrüßung |
 | 0:14 | Lukas | "Hi! I'm at Welthandelsplatz 1." |
@@ -230,9 +230,9 @@ Bei `pending` sagt Dean um 1:18: "The test network is slow right now, so the lin
 
 | Ersatz-Straße | Warum | Ergebnis `find_tree` |
 |---|---|---|
-| Universitätsring 1 (Hauptgebäude Uni Wien) ⚠️ | Allee an der Ringstraße | Nils trägt ein |
-| Rathausplatz 1 (Wiener Rathaus) ⚠️ | Rathauspark daneben | Nils trägt ein |
-| Karlsplatz 13 (TU Wien) ⚠️ | Resselpark daneben | Nils trägt ein |
+| Universitätsring 1 (Hauptgebäude Uni Wien) ⚠️ | Allee an der Ringstraße | Nils postet, du trägst ein |
+| Rathausplatz 1 (Wiener Rathaus) ⚠️ | Rathauspark daneben | Nils postet, du trägst ein |
+| Karlsplatz 13 (TU Wien) ⚠️ | Resselpark daneben | Nils postet, du trägst ein |
 | Reserve: Welthandelsplatz 1 / Argentinierstraße 20 ✅ | heute geprüft, aber jung | Ginkgo 2013 / Hibiscus 2024 |
 
 ### R · Rollenspiel mit deiner KI (nur Texte)
@@ -277,6 +277,6 @@ B macht zusätzlich `crypto/` (Funktion `send_adoption`), Anleitung in `D-krypto
 
 - ✅ `adopt` hat das Feld `company` (Vertrag und `backend/agent.py`, Stand 12:40). Die Begrüßung startet `GREETING` in `backend/agent.py` (Nils' Datei).
 - ✅ Heute geprüft: Welthandelsplatz 1 → Ginkgo 2013, Argentinierstraße 20 → Hibiscus 2024. Ersatzbaum = Blumenesche (flowering ash), Argentinierstraße.
-- ⚠️ `BAUM-LINK` kommt um 13:20. Percept-1 sagt den Wartesatz vor dem Werkzeug und erkennt ein Ginkgo-Blatt. Ginkgo-Blatt im Dezember findbar. Ersatz-Straßen, bis Nils sie prüft.
+- ⚠️ `BAUM-LINK` kommt 13:20–13:30. Welthandelsplatz 1 bleibt der Ginkgo, auch nach Nils' Umstellung auf große Bäume (14:30, er meldet es). Percept-1 sagt den Wartesatz vor dem Werkzeug und erkennt ein Ginkgo-Blatt. Ginkgo-Blatt im Dezember findbar. Ersatz-Straßen, bis Nils sie prüft.
 - ❓ Haben alte Bäume im Kataster ein Pflanzjahr? Bäume ohne Pflanzjahr überspringt `find_tree` (`backend/trees.py`); dann antwortet ein jüngerer Nachbar.
 - ❓ Sind eigene KI-Werkzeuge erlaubt? Darum nur Texte, Code nur aus Grok Build.

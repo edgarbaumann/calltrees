@@ -42,7 +42,7 @@ Ich bin Rolle C, wir sind 4 Personen. Lies AGENTS.md, docs/vertrag.md, web/sampl
 - **Ziel:** Steckbrief und Quellenangabe aus `sample.json`, Stil wie `talk.html`, hell und dunkel.
 - **Auftrag** (abschicken, dann Abstimmung leiten):
 ```
-Ändere nur web/index.html, web/style.css (neu) und web/app.js (neu). Kein Framework, kein npm, keine Build-Tools. Seitensprache Englisch.
+Ändere nur web/index.html, web/style.css (neu), web/app.js (neu) und web/prompts.md. Kein Framework, kein npm, keine Build-Tools. Seitensprache Englisch.
 1. index.html = Aufbau, style.css = Aussehen, app.js = Daten und Logik.
 2. app.js oben, eine Zeile: const DATA_URL = new URLSearchParams(location.search).get("data") || (location.port === "5500" ? "sample.json" : "/api/state"); Laden mit fetch(DATA_URL, {cache: "no-store"}). Feldnamen genau wie in docs/vertrag.md.
 3. Steckbrief für current_tree: groß ein englischer Name (Tabelle Gattung → englischer Name für die 30 häufigsten Wiener Straßenbaum-Gattungen; Gattung = erstes Wort von species; unbekannt → lateinisch), darunter der deutsche Name aus der Klammer, klein der lateinische. Dann Planted, Age, Height, Trunk circumference (cm), Street, District, Distance (m from the address). demo true → "■ Demo tree".
@@ -85,10 +85,10 @@ Prüfe im Browser. Trag diesen Auftrag als eine Zeile in web/prompts.md ein.
 - **Schritt 1 (5 min):** Bei Nils http://127.0.0.1:8000 öffnen, jemand nennt dem Baum eine Adresse → Baum wechselt in 2 s (`DATA_URL` nimmt von selbst `/api/state`).
 - **Auftrag:**
 ```
-Ändere nur web/app.js und web/style.css. Bühnenansicht mit ?stage=1 für den Beamer, lesbar aus 10 m: links große Karte (mind. 60 % Höhe), rechts englischer Baumname sehr groß, Alter, Pflanzjahr, Höhe, Straße, darunter die neueste Urkunde groß (✓ mit kurzem Hash 0x12ab…9f3c als Link, oder ⏳ Pending). Keine Listen, keine Knöpfe, Quellenangabe bleibt. Mind. 28 px, hoher Kontrast. Prüfe mit ?stage=1 im Vollbild (F11).
+Ändere nur web/index.html, web/app.js und web/style.css. Bühnenansicht mit ?stage=1 für den Beamer, lesbar aus 10 m: links große Karte (mind. 60 % Höhe), rechts englischer Baumname sehr groß, Alter, Pflanzjahr, Höhe, Straße, darunter die neueste Urkunde groß (✓ mit kurzem Hash 0x12ab…9f3c als Link, oder ⏳ Pending). Keine Listen, keine Knöpfe, Quellenangabe bleibt. Mind. 28 px, hoher Kontrast. Prüfe mit ?stage=1 im Vollbild (F11).
 ```
 - **Geklappt, wenn:** aus 5 m lesbar, ohne Scrollen. **Melden:** `gepusht: Bühnenansicht`. **Plan B:** normale Seite mit Strg+Plus.
-- **Warten:** solange Grok baut, Ersatz-Laptop vorbereiten: im Hauptordner `python -m venv .venv`, aktivieren (`docs/setup.md` Teil A), `pip install -r requirements.txt`. Noch keine `.env`. **Zwei Agenten?** Nein.
+- **Warten:** solange Grok baut, Ersatz-Laptop vorbereiten: im Hauptordner `python -m venv .venv` (Mac: `python3`), aktivieren (Windows: `.venv\Scripts\activate`, Mac: `source .venv/bin/activate`; `docs/setup.md` Teil A gilt nur für Nils' Ubuntu), `pip install -r requirements.txt`. Noch keine `.env`. Meldet Windows „Anwendungssteuerungsrichtlinie“: sofort an Nils, nichts ausschalten. **Zwei Agenten?** Nein.
 
 ### 14:30–15:00 · Knopf, Impact proof (Soll), README v1 (30 min)
 - **Auftrag Agent 1, Knopf:**
@@ -97,14 +97,14 @@ Prüfe im Browser. Trag diesen Auftrag als eine Zeile in web/prompts.md ein.
 ```
 - **Danach Agent 1, Impact proof** (nur wenn Karte und Urkunden laufen):
 ```
-Ändere nur web/index.html, web/app.js, web/style.css. Abschnitt "Impact proof": gruppiere adoptions mit gesetztem company nach Firma. Je Firma: Name, "Funds the care of N street trees in Vienna" (N = verschiedene tree_id), "€<Summe> · testnet play money", Bäume (englischer Name, street) mit "✓ View transaction ↗" oder "⏳ Pending", klein: "The blockchain proves payment, tree number and time – not how the tree is doing." Nie "carbon", "CO2", "offset", "climate neutral". Merk dir lat/lon von current_tree je tree_id; bekannte Firmen-Bäume bekommen einen eigenen Marker mit Beschriftung. Keine Firma → Abschnitt aus. Prüfe: Acme GmbH, 1 tree, €50.
+Ändere nur web/index.html, web/app.js, web/style.css. Abschnitt "Impact proof": gruppiere adoptions mit gesetztem company nach Firma. Je Firma: Name, "Funds the care of N street trees in Vienna" (N = verschiedene tree_id), "€<Summe> · testnet play money", Bäume (englischer Name, street) mit "✓ View transaction ↗" oder "⏳ Pending", klein: "The blockchain proves payment, tree number and time – not how the tree is doing." Nie "carbon", "CO2", "offset", "climate neutral". Jeder Firmen-Baum bekommt einen eigenen Marker mit Beschriftung an lat/lon der Urkunde (Felder lat und lon, siehe docs/vertrag.md); lat oder lon null → kein Marker. Keine Firma → Abschnitt aus. Prüfe: Acme GmbH, 1 tree, €50, Marker an der Südportalstraße.
 ```
 - **Auftrag Agent 2, README:**
 ```
 Ändere nur README.md, Englisch. Behalte Titel, Einleitung, "How it works". Bau es nach dem Gerüst um, das ich gleich einfüge. "Works now" nur, was ich als gelaufen nenne, Rest unter "Planned". Keine Schlüssel.
 ```
 - **Geklappt, wenn:** Am Handy führt der `BAUM-LINK:` von Nils zu „▶ The tree is listening“; Impact proof zeigt Acme GmbH.
-- **Melden:** `gepusht: Talk-Knopf, Impact proof, README v1`. Bitte an Nils (er entscheidet): „Für Firmen-Bäume auf der Karte bräuchte die Urkunde lat/lon.“
+- **Melden:** `gepusht: Talk-Knopf, Impact proof, README v1`.
 - **Plan B:** kein BAUM-LINK → Knopf trotzdem (Link ist relativ). „■ Could not connect“ → Text wörtlich an Nils. Impact proof um 15:00 nicht fertig → streichen.
 - **Warten:** auf die erste echte Urkunde (Edgar, Nils) → Pitch prüfen. **Zwei Agenten?** Ja: Agent 1 `web/`, Agent 2 nur `README.md`.
 
@@ -116,7 +116,7 @@ Prüfe im Browser. Trag diesen Auftrag als eine Zeile in web/prompts.md ein.
 
 ### 15:30–16:00 · Kern-Check und Rohvideo (30 min)
 - **Du machst:** Stoppuhr je Durchlauf, Zettel: Baum richtig? Karte gewechselt? Kamera-Reaktion? Urkunde mit Link oder Pending? Dann Rohvideo nach Skript (Lukas spricht, Nils bedient, du filmst).
-- **Geklappt, wenn:** zwei von drei Durchläufen ganz durch; Rohvideo gespeichert. **Melden:** Ergebnis als eine Zeile; Rohvideo an Edgar.
+- **Geklappt, wenn:** drei von drei Durchläufen ganz durch (nur dann baut Nils ein Kann); Rohvideo vom besten Lauf gespeichert. **Melden:** Ergebnis als eine Zeile; Rohvideo an Edgar.
 - **Plan B:** Seitenfehler → F12, rote Zeile an Grok: „Erkläre die Ursache in zwei Sätzen, dann behebe sie.“ **Warten:** keins. **Zwei Agenten?** Nein.
 
 ### 16:00–16:30 · Feature-Stopp, Ersatz-Laptop, README final (30 min)
@@ -124,7 +124,7 @@ Prüfe im Browser. Trag diesen Auftrag als eine Zeile in web/prompts.md ein.
 ```
 Prüfe nur web/, README.md und docs/pitch.md auf Schlüssel, Tokens, Wallet-Schlüssel, private Mail-Adressen, Telefonnummern und die Wörter "carbon", "CO2", "offset", "climate neutral". Zeig nur Datei und Zeile, nie einen Wert. Lies .env nicht.
 ```
-- **Ersatz-Laptop (10 min):** Nils gibt dir die `.env` persönlich (USB-Stick, nie im Chat). Server und Agent wie `docs/setup.md` Teil A starten, einmal mit dem Baum sprechen. Dann „Works now“ im README an den Kern-Check anpassen.
+- **Ersatz-Laptop (10 min):** Nils gibt dir die `.env` persönlich (USB-Stick, nie im Chat) und stoppt seinen Agenten. Im Repo-Ordner mit aktivierter `.venv` zwei Terminals: 1) `python -m uvicorn backend.main:app --port 8000`, 2) `python backend/agent.py dev` (Mac: `python3`). Dann http://localhost:8000/talk.html, Lukas spricht das Bühnenskript einmal (zählt als seine Probe 1). Danach beide Terminals mit `Strg+C` stoppen und Nils Bescheid sagen. Dann „Works now“ im README an den Kern-Check anpassen.
 - **Geklappt, wenn:** Prüfung leer; Baum antwortet auf dem Ersatz-Laptop. **Melden:** `fertig: Geheimnis-Prüfung grün`, `fertig: Ersatz-Laptop läuft`.
 - **Plan B:** Ersatz-Laptop nach 10 min nicht bereit → abbrechen, Video ist der Ersatz. **Warten:** auf die `.env` → README. **Zwei Agenten?** Nein.
 
@@ -147,13 +147,13 @@ Pitch zweimal mit Stoppuhr, einmal mit abgebrochener Demo (Video starten). Bühn
 
 ### Pitch, 3 Minuten (Englisch) – Dean spricht, Lukas redet mit dem Baum, Nils bedient ⚠️ (16:00 bestätigen)
 
-**[0:00 Dean]** Vienna has over 230,000 street trees. Every one is in an open city register: species, age, size. Nobody ever talks to them. Today, they talk back.
+**[0:00 Dean]** Vienna has over 230,000 city trees. Every one is in an open city register: species, age, size. Nobody ever talks to them. Today, they talk back.
 
 **[0:15 Dean]** Hot, dry summers are hard on city trees, and young ones suffer first. The city needs people who water, report damage and donate. Melbourne once gave its trees email addresses, and people sent them over 3,200 emails. Personality makes people care. So we gave Vienna's trees a voice and eyes.
 
 **[0:35 Dean]** Call a Tree is a voice-and-vision agent. You say where you are, the real tree next to you answers, it sees what your camera shows, and you can adopt it, as a person or for your company. Let's try. Please name any street in Vienna, with a house number.
 
-**[0:50 Live]** Lukas: "Hi tree, I'm at [street + number]." The tree answers with real data, the map jumps. Lukas shows a leaf: "Is this one of yours?" Then: "I'd like to adopt you. I'm [name], five euros." [If company adoption works: "…for my company, [company], fifty euros."] The certificate appears; Nils opens the transaction link.
+**[0:50 Live]** Lukas: "Hi tree, I'm at [street + number]." The tree answers with real data, the map jumps. Lukas shows a leaf: "Is this one of yours?" Then: "I'd like to adopt you. I'm [name], ten euros." [If company adoption works: "…for my company, [company], fifty euros."] The certificate appears; Nils opens the transaction link.
 *(Fallback: Argentinierstraße 20. Stuck over 20 s → Dean: "Percept-1 is in beta – here is the same flow recorded an hour ago." Start the video.)*
 
 **[2:05 Dean]** Why an agent? No buttons, no forms. From one spoken sentence it decides alone: when it has a real address, which tree it is, what personality fits, what it sees, and whether an adoption is valid. It confirms before it calls the blockchain tool, and if the chain is slow, it says so.
@@ -167,9 +167,9 @@ Pitch zweimal mit Stoppuhr, einmal mit abgebrochener Demo (Video starten). Bühn
 | Zeit | Bild | Ton |
 |---|---|---|
 | 0:00–0:05 | Lukas mit Handy vor dem Laptop | Lukas: "This is Call a Tree. Let's talk to a real tree in Vienna." |
-| 0:05–0:30 | Gespräch, Schwenk auf die Karte | Lukas: "Hi! I'm at Argentinierstraße 20." Baum antwortet, Marker springt. |
+| 0:05–0:30 | Gespräch, Schwenk auf die Karte | Lukas: "Hi! I'm at Welthandelsplatz 1." (wie Bühnenskript S; dort steht der Ginkgo, passend zum Blatt) Baum antwortet, Marker springt. |
 | 0:30–0:50 | Blatt vor die Kamera | Lukas: "Is this one of your leaves?" Baum reagiert. |
-| 0:50–1:20 | Urkunde, dann Snowtrace | Lukas: "I'd like to adopt you. I'm [name], five euros." – "Yes." Nils öffnet den Link. |
+| 0:50–1:20 | Urkunde, dann Snowtrace | Lukas: "I'd like to adopt you. I'm Lukas, ten euros." – "Yes." Nils öffnet den Link. |
 | 1:20–1:45 | Bühnenansicht, Impact proof | Dean: "Percept-1 by Mazed hears, speaks and sees through LiveKit. It calls two tools: find_tree searches Vienna's open register of over 230,000 trees, adopt writes the sponsorship to the Avalanche Fuji testnet. Companies fund, citizens care, the chain proves it." |
 | 1:45–2:00 | Team | Dean: "Limits: English only, testnet play money. Built in six hours with Grok Build. Call a Tree." |
 
@@ -208,13 +208,13 @@ Data: City of Vienna – data.wien.gv.at (CC BY 4.0). Map tiles and address sear
 Call a Tree lets anyone talk to a real street tree in Vienna. You open the talk page and say where you are, e.g. "I'm at Argentinierstraße 20". A voice-and-vision agent (Percept-1 by Mazed, running in LiveKit) calls our find_tree tool: it geocodes the address (OpenStreetMap Nominatim) and returns the nearest real tree from Vienna's open tree register (over 230,000 trees). The agent then speaks as that tree, with a personality built from its real species, age and size, and reacts to what your camera shows, like a leaf or bark. If you want to adopt the tree, it asks for your name (and company, if any) and an amount, confirms, and calls the adopt tool, which writes the sponsorship to the Avalanche Fuji testnet. A live web page shows the tree on a map, each certificate with its public transaction link (or "pending") and an impact proof per company. Companies fund, citizens care, the chain proves it. Testnet play money only.
 ```
 6. **Video:** `[YouTube-Link, nicht gelistet]`
-7. **Vermutlich „AI models used“ ⚠️** (167): `Percept-1 (Mazed) for the tree's voice and vision; Grok Build with its default model for all code; [Claude / ChatGPT for planning and text drafts – keep only if used].`
+7. **Vermutlich „AI models used“ ⚠️** (201): `Percept-1 (Mazed) for the tree's voice and vision; Grok Build with its default model for the code; Claude Code for the starter pack; [Claude / ChatGPT for planning and text drafts – keep only if used].` (Das Startpaket hat Claude Code gebaut, darum nicht „all code“ ⚠️ mit Nils prüfen.)
 
 **KI-Zusatzfragen** (Wortlaut erst im Formular ⚠️):
 - *Agent alone, trigger to result* (376): `Trigger: a visitor says where they are. Then the agent works alone: it calls find_tree, becomes the nearest real tree, talks about its real data, reacts to the camera and, if asked, runs the adoption: name and amount, confirmation, adopt call, Fuji transaction, result. The web page updates itself from /api/state. No human acts between the first sentence and the certificate.`
 - *Decisions without humans* (371): `When an address is clear enough to search or needs a follow-up question; how to present the tree (personality from age and species, honest note for a demo tree); what it sees in the camera and whether a leaf fits; whether an adoption is valid (name, optional company, 1–50 €, explicit yes) before calling adopt; and to report "pending" honestly when the chain step fails.`
 - *What it works with* (361): `Percept-1 (Mazed), real-time voice and vision, in LiveKit Agents. Tools on our FastAPI server: find_tree (Nominatim + Vienna's open tree register, data.wien.gv.at) and adopt (web3.py, Avalanche Fuji, note in the transaction data). Web pages: Leaflet map with certificates; talk page with browser camera and mic. Every external call has a timeout and a fallback.`
-- *How the team used Grok Build* (389): `We are four students without coding experience; all code was written in Grok Build. AGENTS.md gives every agent the same rules: one folder per role, a data contract (docs/vertrag.md + web/sample.json), two fixed git sentences, keys only in .env. Each of us ran one or two Grok Build agents in parallel in our own folder. Best prompts per role: backend/, agent/, web/ and crypto/prompts.md.`
+- *How the team used Grok Build* (472): `We are four students with little or no coding experience. A starter pack (contract, server and agent skeleton) was made with Claude Code; everything else was built in Grok Build. AGENTS.md gives every agent the same rules: one folder per role, a data contract (docs/vertrag.md + web/sample.json), two fixed git sentences, keys only in .env. Each of us ran one or two Grok Build agents in our own folder. Best prompts per role: backend/, agent/, web/ and crypto/prompts.md.`
 
 Vor dem Absenden: Was um 16:00 nicht lief, kommt raus. „Four students without coding experience“ ⚠️ mit dem Team prüfen.
 
@@ -234,7 +234,7 @@ Letzte Minute: Frage der Runde. Ergebnis als eine Zeile in den Gruppenchat.
 | 13:00 | Nils: Spricht Percept-1? (Sonst 13:20 Plan B Skript.) Wer holt wann Essen? |
 | 14:00 | Durchstich ja/nein? Wenn nein: kleinster Weg bis 14:30. Edgar: Krypto bei Nils drin? |
 | 15:00 | Echter Link? Firmen-Patenschaft im Agenten? Lukas: Bühnenskript da? Track vorläufig? |
-| 16:00 | Feature-Stopp. Was steht in „Works now“? Geheimnis-Prüfung grün? Wer spricht im Pitch? |
+| 16:00 | Feature-Stopp. Was steht in „Works now“? Geheimnis-Prüfung grün? Wer spricht im Pitch? Wo läuft `talk.html` auf der Bühne, und wie hört der Saal den Baum? |
 | 17:00 | Repo öffentlich? Video ohne Login abspielbar? Wer liest welche Antwort gegen? |
 
 ---
@@ -270,7 +270,8 @@ Nie streichen: Quellenangabe, Urkunde mit „Pending“, ehrliches „Works now�
 - ✅ `talk.html` im Repo: Farb-Variablen, Status ■ ▶ ?, IDs `status`, `preview`, `start`, `flip`, `stop`, `audio`.
 - ✅ Über 230.000 Bäume im Kataster; Melbourne über 3.200 Mails; EU-Richtlinie 2024/825 gilt seit 27.09.2026 (laut Brief).
 - ⚠️ CSRD-Pflicht nach „Omnibus I“ nur für sehr große Firmen (über 1.000 Beschäftigte und über 450 Mio. € Umsatz) – darum nicht im Pitch; Zielgruppe auch Wiener Firmen mit lokalem Engagement.
-- ⚠️ Firmen-Bäume auf der Karte nur mit bekannten Koordinaten (Urkunden haben kein lat/lon).
+- ✅ Urkunden haben `lat` und `lon` (Vertrag 12:50, Commit ea0dfc5); `null`, wenn der Baum beim Adoptieren nicht der aktuelle war.
+- ⚠️ „230,000 city trees“: Der Kataster zählt über 230.000 Bäume, aber nicht alle sind Straßenbäume (auch Park- und Anlagenbäume) – darum nicht „street trees“ sagen.
 - ⚠️ Leaflet und OSM-Kacheln im Event-WLAN erreichbar; englische Namen nur je Gattung („Ash“).
 - ⚠️ Aufnahme-Kürzel je Gerät verschieden → Tonprobe 15:25.
 - ⚠️ Track-Empfehlung; 7. Frage; Wortlaut der KI-Zusatzfragen; Rollen im Pitch.
