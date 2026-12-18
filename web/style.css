@@ -42,7 +42,7 @@ a { color: var(--accent); }
   min-width: 0;
 }
 .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-button, .btn {
+button, .btn, .btn-secondary {
   min-height: 44px;
   padding: 0 1.25rem;
   border-radius: 8px;
@@ -55,6 +55,11 @@ button, .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+a.btn-secondary {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 button.primary, a.btn, button.primary-btn {
   background: var(--accent);
@@ -152,7 +157,7 @@ ol.steps { list-style: decimal; padding-left: 1.25rem; }
   display: grid;
   gap: 0.2rem;
 }
-.certs > .cert:first-child, .impact-list > .impact-card:first-child { border-top: 0; padding-top: 0; }
+.certs > li:first-child .cert, .impact-list > .impact-card:first-child { border-top: 0; padding-top: 0; }
 .cert a, .impact-trees a { min-height: 44px; display: inline-flex; align-items: center; }
 .cert-new { animation: cert-in 3s ease; }
 @keyframes cert-in {
@@ -227,7 +232,7 @@ body.stage footer { font-size: 1rem; }
 }
 
 @media print {
-  .no-print { display: none !important; }
+  .no-print, .layout, footer { display: none !important; }
   .print-only { display: block; }
   body { background: #fff; color: #111; }
 }

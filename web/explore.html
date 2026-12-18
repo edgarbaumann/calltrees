@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Explore Vienna's trees – Call a Tree</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <!-- Self-contained page: own styles, does not depend on style.css or app.js. -->
+  <style>
+    :root { --bg:#f6f7f6; --fg:#1d2420; --muted:#5b665f; --card:#fff; --line:#d9dfdb; --accent:#2f7d4f; --on-accent:#fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#121614; --fg:#e7ece9; --muted:#a3ada7; --card:#1b201d; --line:#2d3530; --accent:#5fbf86; --on-accent:#0d1a12; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font:1rem/1.5 system-ui, "Segoe UI Variable", -apple-system, sans-serif; background:var(--bg); color:var(--fg); font-variant-numeric: tabular-nums; }
+    a { color:var(--accent); }
+    a:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:4px; }
+    .page { max-width:84rem; margin:0 auto; padding:1rem; display:grid; gap:1rem; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem 1rem; }
+    h1 { font-size:1.75rem; margin:0; }
+    h2 { font-size:1.125rem; margin:0 0 .5rem; }
+    .tag { margin:0; color:var(--muted); }
+    .nav { display:flex; gap:.5rem; flex-wrap:wrap; }
+    .btn { display:inline-flex; align-items:center; min-height:44px; padding:0 1.1rem; border-radius:8px; border:1px solid var(--accent); background:var(--card); color:var(--accent); font-weight:600; text-decoration:none; font:inherit; cursor:pointer; }
+    .btn.primary { background:var(--accent); color:var(--on-accent); }
+    .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.75rem; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:.75rem 1rem; }
+    .stat b { display:block; font-size:1.6rem; line-height:1.2; }
+    .stat span { color:var(--muted); font-size:.9rem; }
+    .grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:1rem; align-items:start; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem; min-width:0; }
+    .filters { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.5rem; }
+    .filters button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }
+    #map { height:34rem; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+    .info { margin:.5rem 0 0; color:var(--muted); font-size:.9rem; min-height:1.4em; }
+    .legend { display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin-top:.5rem; font-size:.875rem; color:var(--muted); }
+    .legend i { display:inline-block; width:.75rem; height:.75rem; border-radius:50%; margin-right:.3rem; vertical-align:-1px; }
+    table { width:100%; border-collapse:collapse; font-size:.95rem; }
+    th, td { text-align:left; padding:.35rem .25rem; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; font-size:.85rem; }
+    td.num, th.num { text-align:right; }
+    tbody tr { cursor:pointer; }
+    tbody tr:hover, tbody tr:focus { background:color-mix(in srgb, var(--accent) 12%, transparent); outline:none; }
+    .scroll { max-height:22rem; overflow:auto; }
+    ol.oldest { margin:0; padding-left:1.25rem; display:grid; gap:.4rem; }
+    ol.oldest button { all:unset; cursor:pointer; color:var(--accent); text-decoration:underline; }
+    ol.oldest button:focus-visible { outline:3px solid var(--accent); }
+    .muted { color:var(--muted); }
+    .small { font-size:.875rem; }
+    .pop b { font-size:1.05rem; }
+    .pop a { display:inline-block; margin-top:.4rem; font-weight:600; }
+    footer { color:var(--muted); font-size:.875rem; }
+    body.stage { font-size:1.35rem; }
+    body.stage .page { max-width:none; }
+    body.stage #map { height:70vh; }
+    body.stage .stat b { font-size:2.2rem; }
+    body.embed header, body.embed .stats, body.embed .side, body.embed footer, body.embed #h-map { display:none; }
+    body.embed .page { max-width:none; padding:.5rem; }
+    body.embed .grid { grid-template-columns:minmax(0,1fr); }
+    body.embed .card { border:0; padding:0; background:transparent; }
+    body.embed #map { height:calc(100vh - 7.5rem); }
+    @media (max-width: 56rem) {
+      .grid { grid-template-columns:minmax(0,1fr); }
+      .stats { grid-template-columns:repeat(2, minmax(0,1fr)); }
+      #map { height:24rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Explore Vienna's trees</h1>
+      <p class="tag">Every dot is a real tree from the city's open register. Any of them can talk.</p>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="index.html">← Live page</a>
+      <a class="btn primary" href="talk.html">🎙 Talk to a tree</a>
+    </nav>
+  </header>
+
+  <section class="stats" aria-label="Key numbers">
+    <div class="stat"><b id="s-trees">–</b><span>trees in the register</span></div>
+    <div class="stat"><b>23</b><span>districts</span></div>
+    <div class="stat"><b id="s-young">–</b><span>planted since 2020</span></div>
+    <div class="stat"><b id="s-old">–</b><span>planted before 1900</span></div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="h-map">
+      <h2 id="h-map">Map</h2>
+      <div class="filters" role="group" aria-label="Filter trees">
+        <button class="btn" type="button" data-filter="all" aria-pressed="true">All trees</button>
+        <button class="btn" type="button" data-filter="young" aria-pressed="false">🌱 Young (2020+)</button>
+        <button class="btn" type="button" data-filter="old" aria-pressed="false">🌳 Veterans (before 1900)</button>
+      </div>
+      <div id="map" role="region" aria-label="Map of Vienna's trees"></div>
+      <p class="info" id="info" role="status" aria-live="polite"></p>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <div class="side" style="display:grid; gap:1rem; min-width:0">
+      <section class="card" aria-labelledby="h-districts">
+        <h2 id="h-districts">Trees per district</h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>District</th><th class="num">Trees</th><th class="num">Since 2020</th><th class="num">Before 1900</th></tr></thead>
+            <tbody id="districts"></tbody>
+          </table>
+        </div>
+        <p class="small muted">Click a district to zoom in and see every tree.</p>
+      </section>
+      <section class="card" aria-labelledby="h-oldest">
+        <h2 id="h-oldest">Oldest tree in each district</h2>
+        <div class="scroll"><ol class="oldest" id="oldest"></ol></div>
+        <p class="small muted">"Planted" is the year in the register, not a measured age.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer>Data: City of Vienna – data.wien.gv.at (CC BY 4.0), register retrieved 18 Dec 2026, about 234,000 entries incl. park trees · Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Not an official City of Vienna service.</footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="explore.js"></script>
+</body>
+</html>

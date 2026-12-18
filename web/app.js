@@ -28,6 +28,7 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
 
   var map = null;
   var treeMarker = null;
+  var lastMapId = null;
   var adoptionLayer = null;
   var nearbyLayer = null;
   var nearbyKey = "";
@@ -160,6 +161,9 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
       adoptionLayer = L.layerGroup().addTo(map);
       nearbyLayer = L.layerGroup().addTo(map);
       map.setView([48.2082, 16.3738], 12);
+      if (window.ResizeObserver) {
+        new ResizeObserver(function () { if (map) map.invalidateSize(); }).observe(document.getElementById("map"));
+      }
     } catch (err) {
       fallback.hidden = false;
       map = null;
@@ -234,10 +238,12 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
 
   function updateMap(tree, adoptions) {
     var osm = document.getElementById("osm-link");
+    var explore = document.getElementById("explore-link");
     if (tree && isFinite(Number(tree.lat)) && isFinite(Number(tree.lon))) {
       var lat = Number(tree.lat);
       var lon = Number(tree.lon);
       osm.href = "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lon + "#map=17/" + lat + "/" + lon;
+      if (explore) explore.href = "explore.html?at=" + lat.toFixed(5) + "," + lon.toFixed(5);
     }
     if (!map) return;
     if (treeMarker) {
@@ -390,9 +396,9 @@ const DATA_URL = new URLSearchParams(location.search).get("data") || (location.p
     if (stage) latestBody.appendChild(certNodes(newest[0], false));
     var printArea = document.getElementById("print-area");
     clear(printArea);
-    printArea.appendChild(el("h2", "Certificate #" + newest[0].certificate_id));
+    printArea.appendChild(el("h2", "Call a Tree · Official Testnet Certificate"));
     printArea.appendChild(certNodes(newest[0], false));
-    printArea.appendChild(el("p", "Data: City of Vienna – data.wien.gv.at (CC BY 4.0)"));
+    printArea.appendChild(el("p", "Data: City of Vienna – data.wien.gv.at (CC BY 4.0) · Testnet play money only."));
   }
 
   function renderImpact(adoptions) {

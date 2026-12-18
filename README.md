@@ -43,7 +43,8 @@ flowchart LR
 - Percept-1 voice and vision agent, English only, through LiveKit.
 - `find_tree` against Vienna's open tree register.
 - `adopt` on the Avalanche Fuji testnet, including an optional company name.
-- Live web map with the current tree and nearby trees coloured by planting year.
+- Live web map with the current tree and nearby trees coloured by planting year (`web/index.html`).
+- Interactive Vienna tree explorer (`web/explore.html`) across all 23 districts, veteran trees planted before 1900, and live zoom-in register view.
 - "What the agent did" log, adoption certificates, and a beamer view at `?stage=1`.
 - Company Impact proof with a JSON audit download. Testnet play money only.
 
