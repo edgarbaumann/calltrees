@@ -34,6 +34,8 @@
 #selection > div { min-width: 0 }
 #call-selection { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; background: #18543a; color: white; font-size: 13px; font-weight: 650; border-radius: 9px; padding: 10px 12px; text-decoration: none }
 #call-selection:hover { background: #0c3f28 }
+[data-theme=dark] #call-selection { background: var(--green); color: var(--paper) }
+[data-theme=dark] #call-selection:hover { background: #c4e7ac }
 #call-selection .icon { width: 15px; height: 15px }
 .map-stage { container-type: inline-size }
 @container (max-width: 610px) {
@@ -119,11 +121,11 @@
 .mode-switch button:hover { background: #eff5e9 }
 .mode-switch button[aria-pressed="true"] { background: #155c3a; color: #fffef9 }
 .rotate-group {
-  position: absolute; right: 17px; bottom: 214px; z-index: 1;
-  display: flex; flex-direction: column; gap: 6px;
+  position: absolute; right: 67px; bottom: 164px; z-index: 1;
+  display: flex; flex-direction: row; gap: 6px;
 }
 .rotate-group .map-button {
-  position: static; font: 600 19px/1 var(--sans); color: #173c2b;
+  position: static; width: 40px; height: 42px; font: 600 18px/1 var(--sans); color: #173c2b;
 }
 .stage .rotate-group, .unavailable .rotate-group { display: none }
 #map button.tree-choice { padding: 0; border: 0; background: transparent }
@@ -184,7 +186,7 @@
 @media (max-width: 540px) {
   #map .maplibregl-ctrl-bottom-right { right: 10px; bottom: 8px }
   #center-map { right: 10px; bottom: 156px }
-  .rotate-group { right: 10px; bottom: 206px }
+  .rotate-group { right: 58px; bottom: 156px }
   #expand-map { right: 10px; top: 11px }
   .mode-switch { height: 38px }
   .mode-switch button { min-width: 34px; padding: 0 8px; font-size: 12px }
